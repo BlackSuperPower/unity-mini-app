@@ -313,7 +313,7 @@ async function validWebhookSecret(request, secret) {
 }
 
 // Private command replies and the payment circuit have separate gates.
-const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=22";
+const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=24";
 const BOT_WEBHOOK = "https://unity-api.egazhev23.workers.dev/telegram/webhook";
 const BOT_TEXT = {
   en:{
@@ -831,7 +831,132 @@ async function adminStats(db){
     fundraising_open:false,net_income:null,as_of:new Date().toISOString()};
 }
 
+// Fixed destination; never accept chat IDs or API methods from clients.
+const UNITY_CHANNEL="@unityhumanity";
+const CHANNEL_SCHEMA=[
+  `CREATE TABLE IF NOT EXISTS channel_settings(id INTEGER PRIMARY KEY CHECK(id=1),chat_id TEXT,weekly_enabled INTEGER NOT NULL DEFAULT 0 CHECK(weekly_enabled IN (0,1)))`,
+  `CREATE TABLE IF NOT EXISTS channel_posts(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('manual','weekly')),body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 3500),due_at INTEGER NOT NULL,created_at INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','sending','sent','failed','unknown','canceled','expired')),claimed_at INTEGER,message_id INTEGER)`,
+  "CREATE INDEX IF NOT EXISTS channel_due ON channel_posts(status,due_at)",
+  "INSERT OR IGNORE INTO channel_settings(id) VALUES(1)"
+];
+async function ensureChannel(db){await db.batch(CHANNEL_SCHEMA.map(q=>db.prepare(q)))}
+async function channelSettings(db){return db.prepare("SELECT chat_id,weekly_enabled FROM channel_settings WHERE id=1").first()}
+async function channelInfo(env,allowConnect=false){
+  const db=env.DB,settings=await channelSettings(db);
+  if(!adminId(env)||!settings||(!settings.chat_id&&!allowConnect))return {ready:false,subscriber_count:null,reason:"not_connected"};
+  try{
+    const [chat,bot]=await Promise.all([telegram(env,"getChat",{chat_id:settings.chat_id?Number(settings.chat_id):UNITY_CHANNEL}),telegram(env,"getMe",{})]);
+    if(chat?.type!=="channel"||typeof chat.username!=="string"||"@"+chat.username.toLowerCase()!==UNITY_CHANNEL||!Number.isSafeInteger(chat.id)||chat.id>=0||!Number.isSafeInteger(bot?.id)||!bot.is_bot)return {ready:false,subscriber_count:null,reason:"wrong_channel"};
+    if(settings.chat_id&&settings.chat_id!==String(chat.id))return {ready:false,subscriber_count:null,reason:"wrong_channel"};
+    const [member,owner,count]=await Promise.all([
+      telegram(env,"getChatMember",{chat_id:chat.id,user_id:bot.id}),
+      telegram(env,"getChatMember",{chat_id:chat.id,user_id:Number(adminId(env))}),
+      telegram(env,"getChatMemberCount",{chat_id:chat.id}).catch(()=>null)
+    ]);
+    if(member?.status!=="administrator"||member.can_post_messages!==true||!(owner?.status==="creator"||(owner?.status==="administrator"&&owner.can_post_messages===true)))return {ready:false,subscriber_count:null,reason:"missing_permission"};
+    if(!settings.chat_id){
+      await db.prepare("UPDATE channel_settings SET chat_id=? WHERE id=1 AND chat_id IS NULL").bind(String(chat.id)).run();
+      if((await channelSettings(db)).chat_id!==String(chat.id))return {ready:false,subscriber_count:null,reason:"wrong_channel"};
+    }
+    return {ready:true,chat_id:chat.id,subscriber_count:Number.isSafeInteger(count)&&count>=0?count:null,reason:null};
+  }catch{return {ready:false,subscriber_count:null,reason:"unavailable"}}
+}
+async function channelCleanup(db,now){
+  await db.batch([
+    db.prepare("UPDATE channel_posts SET status='unknown' WHERE status='sending' AND claimed_at<=?").bind(now-300000),
+    db.prepare("UPDATE channel_posts SET status='expired' WHERE status='queued' AND due_at<?").bind(now-86400000)
+  ]);
+}
+async function channelSnapshot(db,info){
+  const s=await channelSettings(db);
+  const posts=(await db.prepare("SELECT id,kind,body,due_at,status,message_id,created_at FROM channel_posts ORDER BY CASE WHEN status IN ('queued','sending') THEN 0 ELSE 1 END,created_at DESC,id DESC LIMIT 25").all()).results;
+  return {ok:true,channel:{ready:info.ready,subscriber_count:info.subscriber_count,reason:info.reason},weekly_enabled:s.weekly_enabled===1,posts};
+}
+async function channelDispatch(env,id,info,now){
+  if(!info.ready)return;
+  // Atomic claim: even overlapping cron and HTTP can only send a post once.
+  const db=env.DB;
+  const post=await db.prepare(`UPDATE channel_posts SET status='sending',claimed_at=?
+    WHERE id=? AND status='queued' AND due_at<=? AND due_at>=?
+    AND (kind='manual' OR (SELECT weekly_enabled FROM channel_settings WHERE id=1)=1)
+    RETURNING body`).bind(now,id,now,now-86400000).first();
+  if(!post)return;
+  let status="unknown",messageId=null;
+  try{
+    const sent=await telegram(env,"sendMessage",{chat_id:info.chat_id,text:post.body,link_preview_options:{is_disabled:true}});
+    if(Number.isSafeInteger(sent?.message_id)&&sent.message_id>0){messageId=sent.message_id;status="sent"}
+  }catch(e){if([400,401,403,429].includes(e?.telegramCode))status="failed"}
+  // No automatic retries of failed or ambiguous deliveries; owner must inspect channel.
+  await db.prepare("UPDATE channel_posts SET status=?,message_id=? WHERE id=? AND status='sending'").bind(status,messageId,id).run();
+}
+async function channelAdmin(env,action,body){
+  const db=env.DB,now=Date.now();await ensureChannel(db);await channelCleanup(db,now);
+  if(action==="status")return reply(await channelSnapshot(db,await channelInfo(env,true)));
+  if(action==="cancel"){
+    if(typeof body.postId!=="string"||body.postId.length>80)return reply({ok:false,error:"invalid_post"},400);
+    await db.prepare("UPDATE channel_posts SET status='canceled' WHERE id=? AND status='queued'").bind(body.postId).run();
+    return reply(await channelSnapshot(db,await channelInfo(env)));
+  }
+  if(action==="weekly"){
+    if(typeof body.enabled!=="boolean"||body.confirmed!==true)return reply({ok:false,error:"invalid_post"},400);
+    const info=await channelInfo(env);
+    if(body.enabled&&!info.ready)return reply({ok:false,error:"channel_not_ready"},409);
+    await db.prepare("UPDATE channel_settings SET weekly_enabled=? WHERE id=1").bind(body.enabled?1:0).run();
+    if(!body.enabled)await db.prepare("UPDATE channel_posts SET status='canceled' WHERE kind='weekly' AND status='queued'").run();
+    return reply(await channelSnapshot(db,info));
+  }
+  if(action!=="create")return reply({ok:false,error:"not_found"},404);
+  const text=typeof body.text==="string"?body.text.trim():"";
+  const postId=typeof body.postId==="string"?body.postId.toLowerCase():"";
+  const schedule=body.scheduleAt;
+  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(postId)||
+     !text||text.length>3500||body.confirmed!==true||!(schedule===null||Number.isSafeInteger(schedule)))return reply({ok:false,error:"invalid_post"},400);
+  const existing=await db.prepare("SELECT body,due_at,kind FROM channel_posts WHERE id=?").bind(postId).first();
+  if(existing){
+    if(existing.kind!=="manual"||existing.body!==text||(schedule!==null&&existing.due_at!==schedule))return reply({ok:false,error:"request_id_conflict"},409);
+    return reply(await channelSnapshot(db,await channelInfo(env)));
+  }
+  if(schedule!==null&&(schedule<now+30000||schedule>now+90*86400000))return reply({ok:false,error:"invalid_schedule"},400);
+  const info=await channelInfo(env);
+  if(!info.ready)return reply({ok:false,error:"channel_not_ready"},409);
+  const queued=await db.prepare("SELECT COUNT(*) AS n FROM channel_posts WHERE status='queued'").first();
+  if(queued.n>=25)return reply({ok:false,error:"queue_full"},409);
+  await db.prepare("INSERT OR IGNORE INTO channel_posts(id,kind,body,due_at,created_at) VALUES(?,'manual',?,?,?)").bind(postId,text,schedule??now,now).run();
+  const saved=await db.prepare("SELECT body,due_at,kind FROM channel_posts WHERE id=?").bind(postId).first();
+  if(saved.body!==text||saved.kind!=="manual"||(schedule!==null&&saved.due_at!==schedule))return reply({ok:false,error:"request_id_conflict"},409);
+  if(schedule===null)await channelDispatch(env,postId,info,now);
+  return reply(await channelSnapshot(db,info));
+}
+function weeklyDay(now){
+  const moscow=new Date(now+3*3600000);
+  return moscow.getUTCDay()===1&&moscow.getUTCHours()===12?moscow.toISOString().slice(0,10):null;
+}
+async function weeklyText(db,day){
+  const r=await publicReport(db),n=r.registered_accounts,c=r.verified_usd_cents;
+  const amount=Number.isSafeInteger(c)&&c>=0?"USD "+(c/100).toFixed(2):null;
+  // Use only public aggregate metrics; no individual receipts or identifying data.
+  return `UNITY · ${day}\nЕженедельный статус (всего с начала проекта) / Weekly status (cumulative) / التقرير الأسبوعي (الإجمالي)\n\nАккаунты / Accounts / الحسابات: ${n}\nПодтверждённая гуманитарная помощь / Verified humanitarian aid / المساعدات الإنسانية المؤكدة: ${amount??"—"}\n\nСбор средств закрыт. Партнёр ещё не утверждён. Тестовые UC не являются деньгами.\nFundraising closed. No approved partner yet. Demo UC have no monetary value.\nجمع التبرعات مغلق. لم يتم اعتماد شريك بعد. النقاط التجريبية ليست أموالاً.\n\nhttps://t.me/unitycommunitypal_bot`;
+}
+async function channelTick(env,now=Date.now()){
+  if(!env.DB||!env.BOT_TOKEN||!adminId(env))return;
+  const db=env.DB;await ensureChannel(db);await channelCleanup(db,now);
+  const settings=await channelSettings(db);if(!settings.chat_id)return;
+  const day=settings.weekly_enabled===1?weeklyDay(now):null;
+  const weekId=day?"weekly-"+day:null;
+  const needWeekly=weekId&&!await db.prepare("SELECT id FROM channel_posts WHERE id=?").bind(weekId).first();
+  const due=(await db.prepare("SELECT id FROM channel_posts WHERE status='queued' AND due_at<=? AND (kind='manual' OR ?=1) ORDER BY due_at,id LIMIT 3").bind(now,settings.weekly_enabled).all()).results;
+  if(!needWeekly&&!due.length)return;
+  const info=await channelInfo(env);if(!info.ready)return;
+  if(needWeekly){
+    const text=await weeklyText(db,day);
+    await db.prepare("INSERT OR IGNORE INTO channel_posts(id,kind,body,due_at,created_at) SELECT ?,'weekly',?,?,? WHERE (SELECT weekly_enabled FROM channel_settings WHERE id=1)=1").bind(weekId,text,now,now).run();
+    await channelDispatch(env,weekId,info,now);
+  }
+  for(const post of due)await channelDispatch(env,post.id,info,now);
+}
+
 export default {
+  async scheduled(controller,env,ctx){await channelTick(env,Date.now())},
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -855,7 +980,7 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "organizations-preview-1", public_reporting:true, public_organizations:true, bot_commands:true, news_subscriptions:true, personal_alerts:true,
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "channel-admin-1", channel_admin:true, public_reporting:true, public_organizations:true, bot_commands:true, news_subscriptions:true, personal_alerts:true,
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET), admin_configured: Boolean(adminId(env)), support_schema: await supportSchema(env.DB), fundraising: "closed" },
@@ -863,7 +988,7 @@ export default {
       }
 
       if (request.method !== "POST" ||
-          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname", "/admin/stats", "/admin/bot/status", "/admin/bot/setup", "/admin/news/status", "/admin/news/create", "/admin/news/send", "/admin/news/cancel"].includes(path))
+          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname", "/admin/stats", "/admin/bot/status", "/admin/bot/setup", "/admin/news/status", "/admin/news/create", "/admin/news/send", "/admin/news/cancel", "/admin/channel/status", "/admin/channel/create", "/admin/channel/cancel", "/admin/channel/weekly"].includes(path))
         return reply({ ok: false, error: "not_found" }, 404);
       if (!env.BOT_TOKEN || !env.DB)
         return reply({ ok: false, error: "not_configured" }, 503);
@@ -885,8 +1010,9 @@ export default {
 
       const db = env.DB;
       const id = account.id;
-      if(["/admin/stats","/admin/bot/status","/admin/bot/setup","/admin/news/status","/admin/news/create","/admin/news/send","/admin/news/cancel"].includes(path)){
+      if(["/admin/stats","/admin/bot/status","/admin/bot/setup","/admin/news/status","/admin/news/create","/admin/news/send","/admin/news/cancel", "/admin/channel/status", "/admin/channel/create", "/admin/channel/cancel", "/admin/channel/weekly"].includes(path)){
         if(!isAdmin(env,id))return reply({ok:false,error:"admin_denied"},403);
+        if(path.startsWith("/admin/channel/"))return await channelAdmin(env,path.split("/").pop(),body);
         if(path==="/admin/bot/status")return await botStatus(env);
         if(path==="/admin/bot/setup")return await setupBot(env);
         if(path==="/admin/news/status")return reply(await newsOverview(db));
