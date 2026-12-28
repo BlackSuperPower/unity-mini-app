@@ -11,5 +11,10 @@
       "database_name": "unity-db",
       "database_id": "7fe12053-4b9b-496b-b820-100b354d254f"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  }
 }
