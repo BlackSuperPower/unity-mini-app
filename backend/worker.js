@@ -68,7 +68,7 @@ async function register(db, id, startParam) {
   const find = () => db.prepare(
     "SELECT telegram_id FROM users WHERE telegram_id = ?"
   ).bind(id).first();
-  if (await find()) return;
+  if (await find()) return false;
   const insert = db.prepare(
     "INSERT INTO users (telegram_id) VALUES (?)"
   ).bind(id);
@@ -82,12 +82,14 @@ async function register(db, id, startParam) {
           "INSERT INTO referrals (referred_id, referrer_id) SELECT ?, telegram_id FROM referral_codes WHERE code = ? AND telegram_id <> ?"
         ).bind(id, match[1], id)
       ]);
+      return true;
     } else {
       await insert.run();
     }
   } catch (e) {
     if (!(await find())) throw e;
   }
+  return false;
 }
 
 async function referralCode(db, id) {
@@ -311,7 +313,7 @@ async function validWebhookSecret(request, secret) {
 }
 
 // Private command replies and the payment circuit have separate gates.
-const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=19";
+const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=20";
 const BOT_WEBHOOK = "https://unity-api.egazhev23.workers.dev/telegram/webhook";
 const BOT_TEXT = {
   en:{
@@ -339,7 +341,88 @@ const BOT_TEXT = {
     commands:["فتح UNITY","المساعدة والأوامر","عن UNITY","دعم المدفوعات"]
   }
 };
-const BOT_COMMANDS=["start","help","about","paysupport","subscribe","unsubscribe","news"];
+const BOT_COMMANDS=["start","help","about","paysupport","subscribe","unsubscribe","news","alerts_on","alerts_off","alerts"];
+// Personal alerts have a separate, revocable opt-in from news broadcasts.
+const ALERT_SQL=[
+ "CREATE TABLE IF NOT EXISTS alert_subscriptions (telegram_id TEXT PRIMARY KEY, lang TEXT NOT NULL CHECK(lang IN ('en','ru','ar')), active INTEGER NOT NULL CHECK(active IN (0,1)), consent_key TEXT NOT NULL, event_date INTEGER NOT NULL, message_id INTEGER NOT NULL, badge_highwater INTEGER NOT NULL DEFAULT 0 CHECK(badge_highwater BETWEEN 0 AND 25))",
+ "CREATE TABLE IF NOT EXISTS alert_events (event_key TEXT PRIMARY KEY, telegram_id TEXT NOT NULL, consent_key TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('referral','badge')), status TEXT NOT NULL CHECK(status IN ('sending','sent','failed','skipped','unknown')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+ "CREATE INDEX IF NOT EXISTS alert_events_user_time ON alert_events(telegram_id,created_at)"
+];
+const ALERT_COPY={
+ en:{on:"Personal alerts enabled: new registered referrals and higher verified support badges. Disable at any time with /alerts_off.",off:"Personal alerts disabled. News subscription is unchanged.",active:"Personal alerts are enabled. /alerts_off to disable.",inactive:"Personal alerts are disabled. /alerts_on to enable.",referral:"A new participant registered via your UNITY invitation! Open Friends to see your referral count.",badge:"Your verified support badge reached level",badgeEnd:". Thank you for your support.",footer:"Personal alerts · /alerts_off to stop",commands:["Enable personal alerts","Disable personal alerts","Personal alerts status"]},
+ ru:{on:"Личные уведомления включены: новые регистрации по твоей ссылке и повышение подтверждённого уровня поддержки. Отключить — /alerts_off.",off:"Личные уведомления отключены. Подписка на новости не изменилась.",active:"Личные уведомления включены. Отключить — /alerts_off.",inactive:"Личные уведомления отключены. Включить — /alerts_on.",referral:"По твоей пригласительной ссылке UNITY зарегистрировался новый участник! Счётчик приглашённых можно посмотреть в разделе «Друзья».",badge:"Твой подтверждённый уровень поддержки повысился до",badgeEnd:". Спасибо за твою помощь.",footer:"Личные уведомления · Отключить: /alerts_off",commands:["Включить личные уведомления","Отключить личные уведомления","Статус личных уведомлений"]},
+ ar:{on:"تم تفعيل الإشعارات الشخصية: التسجيلات الجديدة عبر دعوتك وارتفاع مستوى شارة الدعم الموثق. لإيقافها أرسل /alerts_off.",off:"تم إيقاف الإشعارات الشخصية. لم يتغير اشتراك الأخبار.",active:"الإشعارات الشخصية مفعلة. لإيقافها أرسل /alerts_off.",inactive:"الإشعارات الشخصية معطلة. لتفعيلها أرسل /alerts_on.",referral:"سجّل مشارك جديد عبر رابط دعوتك إلى UNITY! افتح قسم الأصدقاء لعرض عدد الدعوات.",badge:"ارتفع مستوى شارة دعمك الموثق إلى",badgeEnd:". شكراً لدعمك.",footer:"الإشعارات الشخصية · لإيقافها: /alerts_off",commands:["تفعيل الإشعارات الشخصية","إيقاف الإشعارات الشخصية","حالة الإشعارات الشخصية"]}
+};
+async function alertsReady(db){
+ const row=await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('alert_subscriptions','alert_events')").first();
+ return row?.n===2;
+}
+async function ensureAlerts(db){if(!await alertsReady(db))await db.batch(ALERT_SQL.map(q=>db.prepare(q)))}
+async function verifiedSupportLevel(db,id){
+ if(!await supportSchema(db))return 0;
+ const row=await db.prepare("SELECT COALESCE(SUM(amount_usd_cents),0) AS total FROM support_contributions WHERE telegram_id=? AND status='verified'").bind(id).first();
+ return supportLevel(row?.total??0);
+}
+async function alertCommand(db,message,command){
+ await ensureAlerts(db);
+ const id=String(message.from.id),lang=botLocale(message.from.language_code),copy=ALERT_COPY[lang];
+ if(command!=="alerts"){
+  const baseline=command==="alerts_on"?await verifiedSupportLevel(db,id):0;
+  await db.prepare(`INSERT INTO alert_subscriptions(telegram_id,lang,active,consent_key,event_date,message_id,badge_highwater)
+    VALUES(?,?,?,?,?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET lang=excluded.lang,active=excluded.active,
+    consent_key=excluded.consent_key,event_date=excluded.event_date,message_id=excluded.message_id,
+    badge_highwater=MAX(alert_subscriptions.badge_highwater,excluded.badge_highwater)
+    WHERE excluded.event_date>alert_subscriptions.event_date OR (excluded.event_date=alert_subscriptions.event_date AND excluded.message_id>alert_subscriptions.message_id)`)
+    .bind(id,lang,command==="alerts_on"?1:0,crypto.randomUUID(),message.date,message.message_id,baseline).run();
+ }
+ const sub=await db.prepare("SELECT active FROM alert_subscriptions WHERE telegram_id=?").bind(id).first();
+ return sub?.active===1?(command==="alerts_on"?copy.on:copy.active):(command==="alerts_off"?copy.off:copy.inactive);
+}
+async function deliverAlert(db,env,id,key,consent,kind,level){
+ // One permanent attempt per real event; no blind resend on timeout.
+ const row=await db.prepare(`INSERT OR IGNORE INTO alert_events(event_key,telegram_id,consent_key,kind,status)
+    VALUES(?,?,?,?,'sending') RETURNING event_key`).bind(key,id,consent,kind).first();
+ if(!row)return;
+ let state="unknown";
+ try{
+  const sub=await db.prepare("SELECT active,lang,consent_key FROM alert_subscriptions WHERE telegram_id=?").bind(id).first();
+  if(sub?.active!==1||sub.consent_key!==consent){state="skipped";return}
+  // Limit automated notifications to one per chat per second and 20 per hour.
+  const rate=await db.prepare("SELECT COUNT(*) AS n,MAX(created_at) AS latest FROM alert_events WHERE telegram_id=? AND event_key<>? AND status IN ('sending','sent','unknown') AND created_at>=datetime('now','-1 hour')").bind(id,key).first();
+  if(rate?.n>=20 || (rate?.latest && Date.now()-Date.parse(rate.latest.replace(' ','T')+'Z')<1000)){state="skipped";return}
+  const copy=ALERT_COPY[sub.lang];
+  const text=(kind==="referral"?copy.referral:copy.badge+" "+level+copy.badgeEnd)+"\n\n"+copy.footer;
+  try{
+   await telegram(env,"sendMessage",{chat_id:Number(id),text,allow_paid_broadcast:false});state="sent";
+  }catch(e){
+   if([400,403,429].includes(e?.telegramCode))state="failed";
+   if(e?.telegramCode===403)await db.prepare("UPDATE alert_subscriptions SET active=0 WHERE telegram_id=? AND consent_key=?").bind(id,consent).run();
+  }
+ }finally{
+  await db.prepare("UPDATE alert_events SET status=? WHERE event_key=? AND status='sending'").bind(state,key).run();
+ }
+}
+async function referralAlert(db,env,referredId,signupAt){
+ if(!await alertsReady(db))return;
+ const sub=await db.prepare(`SELECT s.telegram_id,s.consent_key,s.event_date FROM referrals r JOIN alert_subscriptions s ON s.telegram_id=r.referrer_id
+   WHERE r.referred_id=? AND r.referrer_id<>r.referred_id AND s.active=1`).bind(referredId).first();
+ if(!sub||sub.event_date>signupAt)return;
+ await deliverAlert(db,env,sub.telegram_id,"ref:"+referredId,sub.consent_key,"referral",null);
+}
+async function badgeAlert(db,env,id,support){
+ if(support?.ready!==true||!Number.isInteger(support.level)||support.level<1||support.level>25||!await alertsReady(db))return;
+ // Advance the high-water mark atomically from the server-verified support state.
+ const sub=await db.prepare(`UPDATE alert_subscriptions SET badge_highwater=?
+   WHERE telegram_id=? AND active=1 AND badge_highwater<? RETURNING consent_key`).bind(support.level,id,support.level).first();
+ if(!sub)return;
+ await deliverAlert(db,env,id,"badge:"+id+":"+support.level,sub.consent_key,"badge",support.level);
+}
+async function runAlert(ctx,job){
+ const task=Promise.resolve().then(job).catch(()=>{});
+ if(ctx?.waitUntil)ctx.waitUntil(task);
+ else await task;
+}
+
 // News consent and one-time delivery records are independent of wallets and Stars.
 const NEWS_BATCH=5;
 const NEWS_SQL=[
@@ -394,7 +477,8 @@ async function newsOverview(db){
   for(const x of results)if(["en","ru","ar"].includes(x.lang)){subscribers[x.lang]=x.n;subscribers.all+=x.n}
   const active=await db.prepare("SELECT id FROM news_campaigns WHERE state='active' LIMIT 1").first();
   const recent=await db.prepare("SELECT id FROM news_campaigns ORDER BY created_at DESC,rowid DESC LIMIT 1").first();
-  return {ok:true,subscribers,campaign:await newsSummary(db,active?.id||recent?.id)};
+  const personal_alerts=await alertsReady(db)?(await db.prepare("SELECT COUNT(*) AS n FROM alert_subscriptions WHERE active=1").first()).n:0;
+  return {ok:true,subscribers,personal_alerts,campaign:await newsSummary(db,active?.id||recent?.id)};
 }
 async function newsCreate(db,input){
   await ensureNews(db);
@@ -469,15 +553,15 @@ async function handlePrivateCommand(db,message,api){
   // Do not reply to stale commands that were queued before onboarding.
   const now=Math.floor(Date.now()/1000);
   if(!Number.isSafeInteger(message.date)||message.date<now-900||message.date>now+60)return;
-  const match=/^\/(start|help|about|paysupport|subscribe|unsubscribe|news)(?:@[A-Za-z0-9_]{5,32})?(?:\s|$)/i.exec(message.text.trim());
+  const match=/^\/(start|help|about|paysupport|subscribe|unsubscribe|news|alerts_on|alerts_off|alerts)(?:@[A-Za-z0-9_]{5,32})?(?:\s|$)/i.exec(message.text.trim());
   if(!match)return;
   const copy=BOT_TEXT[botLocale(message.from.language_code)];
   const command=match[1].toLowerCase();
-  if(["subscribe","unsubscribe","news"].includes(command)&&(!Number.isSafeInteger(message.message_id)||message.message_id<=0))return;
+  if(["subscribe","unsubscribe","news","alerts_on","alerts_off","alerts"].includes(command)&&(!Number.isSafeInteger(message.message_id)||message.message_id<=0))return;
   await api("sendMessage",{
     chat_id:message.chat.id,
-    text:command==="start"?copy.welcome+"\n\n/subscribe · /unsubscribe · /news":
-      ["subscribe","unsubscribe","news"].includes(command)?await newsCommand(db,message,command):copy[command]+(command==="help"?"\n\n/subscribe · /unsubscribe · /news":""),
+    text:command==="start"?copy.welcome+"\n\n/subscribe · /unsubscribe · /news\n/alerts_on · /alerts_off · /alerts":
+      ["subscribe","unsubscribe","news"].includes(command)?await newsCommand(db,message,command):["alerts_on","alerts_off","alerts"].includes(command)?await alertCommand(db,message,command):copy[command]+(command==="help"?"\n\n/subscribe · /unsubscribe · /news\n/alerts_on · /alerts_off · /alerts":""),
     reply_markup:{inline_keyboard:[[{text:copy.open,web_app:{url:BOT_APP}}]]}
   });
 }
@@ -539,7 +623,7 @@ async function setupBot(env){
   if(configured!==true)throw new Error("webhook_setup_failed");
   const results=await Promise.all(["","en","ru","ar"].map(lang=>telegram(env,"setMyCommands",{
     ...(lang?{language_code:lang}:{}),
-    commands:BOT_COMMANDS.map((command,i)=>({command,description:[...BOT_TEXT[lang||"en"].commands,...NEWS_COPY[lang||"en"].commands][i]}))
+    commands:BOT_COMMANDS.map((command,i)=>({command,description:[...BOT_TEXT[lang||"en"].commands,...NEWS_COPY[lang||"en"].commands,...ALERT_COPY[lang||"en"].commands][i]}))
   })));
   if(!results.every(x=>x===true))throw new Error("bot_commands_failed");
   return reply({ok:true,configured:true,commands_configured:true,secret_ready:true,conflict:false});
@@ -678,7 +762,7 @@ async function adminStats(db){
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
     const origin = request.headers.get("Origin");
@@ -696,7 +780,7 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "news-preview-1", bot_commands:true, news_subscriptions:true,
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "alerts-preview-1", bot_commands:true, news_subscriptions:true, personal_alerts:true,
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET), admin_configured: Boolean(adminId(env)), support_schema: await supportSchema(env.DB), fundraising: "closed" },
@@ -736,7 +820,9 @@ export default {
         if(path==="/admin/news/cancel")return await newsCancel(db,body.campaignId);
         return reply(await adminStats(db));
       }
-      await register(db, id, account.startParam);
+      const signupAt=Math.floor(Date.now()/1000);
+      const newReferralCandidate=await register(db, id, account.startParam);
+      if(newReferralCandidate)await runAlert(ctx,()=>referralAlert(db,env,id,signupAt));
 
       if (path === "/support/visibility")return await setSupportVisibility(db,id,body.visible);
       if (path === "/profile/nickname")return await setNickname(db,id,body.nickname);
@@ -793,7 +879,9 @@ export default {
           return reply({ ok: false, error: "request_id_conflict" }, 409);
       }
 
-      return reply(await wallet(db, id, env));
+      const result=await wallet(db,id,env);
+      if(path==="/me"&&result.support?.level>0)await runAlert(ctx,()=>badgeAlert(db,env,id,result.support));
+      return reply(result);
     } catch {
       return reply({ ok: false, error: "server_error" }, 500);
     }
