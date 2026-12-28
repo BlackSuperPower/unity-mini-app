@@ -157,7 +157,7 @@ async function wallet(db, id) {
   const paid = schemaReady ? await db.prepare(
     "SELECT balance FROM paid_wallets WHERE telegram_id=?"
   ).bind(id).first() : null;
-  return { ok: true, paid_balance: schemaReady ? (paid?.balance ?? 0) : null,
+  return { ok: true, support: await supportState(db,id), paid_balance: schemaReady ? (paid?.balance ?? 0) : null,
     stars_available: STARS_ACTIVE && schemaReady, star_packs: PACKS,
     demo_balance: user.demo_balance,
     created_at: user.created_at, history: results,
@@ -339,6 +339,55 @@ async function webhook(request, env) {
 }
 
 
+// Charity receipts are never produced by demo credits or Stars purchases.
+// Humanitarian fundraising remains closed. Only verified, non-reversed partner
+// receipts may count, and opting in reveals only a pseudonym and badge level.
+const SUPPORT_LEVELS = [1,5,10,15,25,35,50,75,100,150,200,300,500,750,1000,1500,2000,2500,3500,5000,7500,10000,15000,25000,50000].map(x=>x*100);
+
+function supportLevel(cents) {
+  return SUPPORT_LEVELS.filter(x=>cents>=x).length;
+}
+
+async function supportSchema(db) {
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('support_contributions','support_profiles')").first();
+  return row.n===2;
+}
+
+async function supportState(db,id) {
+  const ready=await supportSchema(db);
+  const base={ready, fundraising_open:false, thresholds:SUPPORT_LEVELS,
+    total_cents:null, level:0, alias:null, visible:false, leaders:[]};
+  if(!ready)return base;
+  const total=await db.prepare("SELECT COALESCE(SUM(amount_usd_cents),0) AS total FROM support_contributions WHERE telegram_id=? AND status='verified'").bind(id).first();
+  const pref=await db.prepare("SELECT alias,visible FROM support_profiles WHERE telegram_id=?").bind(id).first();
+  const {results}=await db.prepare(
+    "SELECT p.alias,SUM(c.amount_usd_cents) AS total FROM support_profiles p JOIN support_contributions c ON c.telegram_id=p.telegram_id WHERE p.visible=1 AND c.status='verified' GROUP BY p.telegram_id,p.alias HAVING SUM(c.amount_usd_cents)>=? ORDER BY total DESC,p.alias ASC LIMIT 25"
+  ).bind(SUPPORT_LEVELS[0]).all();
+  return {...base,total_cents:total.total,level:supportLevel(total.total),alias:pref?.alias??null,
+    visible:pref?.visible===1,leaders:results.map((r,i)=>({rank:i+1,alias:r.alias,level:supportLevel(r.total)}))};
+}
+
+async function setSupportVisibility(db,id,visible) {
+  if(typeof visible!=="boolean")return reply({ok:false,error:"invalid_visibility"},400);
+  if(!await supportSchema(db))return reply({ok:false,error:"support_not_configured"},503);
+  if(!visible) {
+    await db.prepare("UPDATE support_profiles SET visible=0 WHERE telegram_id=?").bind(id).run();
+  } else {
+    const existing=await db.prepare("SELECT alias FROM support_profiles WHERE telegram_id=?").bind(id).first();
+    if(!existing){
+      for(let i=0;i<3;i++){
+        const alias="UNITY-"+Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();
+        await db.prepare("INSERT OR IGNORE INTO support_profiles (telegram_id,alias,visible) VALUES (?,?,0)").bind(id,alias).run();
+        if(await db.prepare("SELECT alias FROM support_profiles WHERE telegram_id=?").bind(id).first())break;
+      }
+      if(!await db.prepare("SELECT alias FROM support_profiles WHERE telegram_id=?").bind(id).first())throw new Error("support_alias_unavailable");
+    }
+    await db.prepare("UPDATE support_profiles SET visible=1 WHERE telegram_id=?").bind(id).run();
+  }
+  return reply({ok:true,support:await supportState(db,id)});
+}
+
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -358,15 +407,15 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "stars-preview-2",
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "support-preview-1",
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
-          webhook_secret_set: Boolean(env.WEBHOOK_SECRET) },
+          webhook_secret_set: Boolean(env.WEBHOOK_SECRET), support_schema: await supportSchema(env.DB), fundraising: "closed" },
           ready ? 200 : 503);
       }
 
       if (request.method !== "POST" ||
-          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice"].includes(path))
+          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility"].includes(path))
         return reply({ ok: false, error: "not_found" }, 404);
       if (!env.BOT_TOKEN || !env.DB)
         return reply({ ok: false, error: "not_configured" }, 503);
@@ -389,6 +438,8 @@ export default {
       const db = env.DB;
       const id = account.id;
       await register(db, id, account.startParam);
+
+      if (path === "/support/visibility")return await setSupportVisibility(db,id,body.visible);
 
       if (path === "/stars/invoice") {
         if (!STARS_ACTIVE || !await starsSchema(db))
