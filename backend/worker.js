@@ -353,24 +353,38 @@ async function supportSchema(db) {
   return row.n===2;
 }
 
+async function nicknameDisplaySchema(db){
+  return !!await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='support_nicknames'").first();
+}
+function displayNickname(alias,name){
+  return typeof name==="string"&&normalizeNickname(name)===alias?name:null;
+}
 async function supportState(db,id) {
   const ready=await supportSchema(db);
   const base={ready, fundraising_open:false, thresholds:SUPPORT_LEVELS,
     total_cents:null, level:0, alias:null, visible:false, leaders:[]};
   if(!ready)return base;
   const total=await db.prepare("SELECT COALESCE(SUM(amount_usd_cents),0) AS total FROM support_contributions WHERE telegram_id=? AND status='verified'").bind(id).first();
-  const pref=await db.prepare("SELECT alias,visible FROM support_profiles WHERE telegram_id=?").bind(id).first();
-  const {results}=await db.prepare(
+  const displayReady=await nicknameDisplaySchema(db);
+  const pref=await db.prepare(displayReady?
+    "SELECT p.alias,p.visible,n.display_name FROM support_profiles p LEFT JOIN support_nicknames n ON n.telegram_id=p.telegram_id WHERE p.telegram_id=?":
+    "SELECT alias,visible FROM support_profiles WHERE telegram_id=?").bind(id).first();
+  const {results}=await db.prepare(displayReady?
+    "SELECT p.alias,n.display_name,SUM(c.amount_usd_cents) AS total FROM support_profiles p JOIN support_contributions c ON c.telegram_id=p.telegram_id LEFT JOIN support_nicknames n ON n.telegram_id=p.telegram_id WHERE p.visible=1 AND c.status='verified' GROUP BY p.telegram_id,p.alias,n.display_name HAVING SUM(c.amount_usd_cents)>=? ORDER BY total DESC,p.alias ASC LIMIT 25":
     "SELECT p.alias,SUM(c.amount_usd_cents) AS total FROM support_profiles p JOIN support_contributions c ON c.telegram_id=p.telegram_id WHERE p.visible=1 AND c.status='verified' GROUP BY p.telegram_id,p.alias HAVING SUM(c.amount_usd_cents)>=? ORDER BY total DESC,p.alias ASC LIMIT 25"
   ).bind(SUPPORT_LEVELS[0]).all();
   return {...base,total_cents:total.total,level:supportLevel(total.total),alias:pref?.alias??null,
-    visible:pref?.visible===1,leaders:results.map((r,i)=>({rank:i+1,alias:r.alias,level:supportLevel(r.total)}))};
+    ...(displayNickname(pref?.alias,pref?.display_name)?{display_name:pref.display_name}:{}),
+    visible:pref?.visible===1,leaders:results.map((r,i)=>({rank:i+1,alias:r.alias,level:supportLevel(r.total),
+      ...(displayNickname(r.alias,r.display_name)?{display_name:r.display_name}:{})}))};
 }
 
-// Keep nicknames in the existing unique alias column, so no migration is needed.
+// Keep normalized uniqueness in the existing alias column; store original casing separately.
 function normalizeNickname(value) {
   if(typeof value!=="string" || value.length>100)return null;
-  const nickname=value.trim().normalize("NFC").toLowerCase();
+  const display=value.trim().normalize("NFC");
+  if(!/^(?:[A-Za-z0-9_]{3,24}|[А-Яа-яЁё0-9_]{3,24})$/u.test(display))return null;
+  const nickname=display.toLowerCase();
   if(!/^(?:[a-z0-9_]{3,24}|[а-яё0-9_]{3,24})$/u.test(nickname) ||
     !/[a-zа-яё]/u.test(nickname) ||
     /^(?:unity|admin|moderator|support|official|админ|модератор|поддержка)/u.test(nickname))return null;
@@ -380,8 +394,16 @@ async function setNickname(db,id,value) {
   const nickname=normalizeNickname(value);
   if(!nickname)return reply({ok:false,error:"invalid_nickname"},400);
   if(!await supportSchema(db))return reply({ok:false,error:"support_not_configured"},503);
+  const display=value.trim().normalize("NFC");
+  // Create the additive table only once, when a verified account saves a nickname.
+  if(!await nicknameDisplaySchema(db)){
+    await db.prepare("CREATE TABLE IF NOT EXISTS support_nicknames (telegram_id TEXT PRIMARY KEY REFERENCES support_profiles(telegram_id), display_name TEXT NOT NULL CHECK(length(display_name) BETWEEN 3 AND 24))").run();
+  }
   try {
-    await db.prepare("INSERT INTO support_profiles (telegram_id,alias,visible) VALUES (?,?,0) ON CONFLICT(telegram_id) DO UPDATE SET alias=excluded.alias").bind(id,nickname).run();
+    await db.batch([
+      db.prepare("INSERT INTO support_profiles (telegram_id,alias,visible) VALUES (?,?,0) ON CONFLICT(telegram_id) DO UPDATE SET alias=excluded.alias").bind(id,nickname),
+      db.prepare("INSERT INTO support_nicknames (telegram_id,display_name) VALUES (?,?) ON CONFLICT(telegram_id) DO UPDATE SET display_name=excluded.display_name").bind(id,display)
+    ]);
   } catch(error) {
     const owner=await db.prepare("SELECT telegram_id FROM support_profiles WHERE alias=?").bind(nickname).first();
     if(owner && owner.telegram_id!==id)return reply({ok:false,error:"nickname_taken"},409);
@@ -430,7 +452,7 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "support-preview-2",
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "support-preview-3",
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET), support_schema: await supportSchema(env.DB), fundraising: "closed" },
