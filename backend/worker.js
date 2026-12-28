@@ -192,7 +192,7 @@ async function telegram(env, method, payload) {
     signal: AbortSignal.timeout(6500)
   });
   const result = await response.json();
-  if (!response.ok || result.ok !== true) throw new Error("telegram_api_error");
+  if (!response.ok || result.ok !== true) {const error=new Error("telegram_api_error");error.telegramCode=Number.isSafeInteger(result.error_code)?result.error_code:response.status;throw error;}
   return result.result;
 }
 
@@ -311,7 +311,7 @@ async function validWebhookSecret(request, secret) {
 }
 
 // Private command replies and the payment circuit have separate gates.
-const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=18";
+const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=19";
 const BOT_WEBHOOK = "https://unity-api.egazhev23.workers.dev/telegram/webhook";
 const BOT_TEXT = {
   en:{
@@ -339,25 +339,145 @@ const BOT_TEXT = {
     commands:["فتح UNITY","المساعدة والأوامر","عن UNITY","دعم المدفوعات"]
   }
 };
-const BOT_COMMANDS=["start","help","about","paysupport"];
+const BOT_COMMANDS=["start","help","about","paysupport","subscribe","unsubscribe","news"];
+// News consent and one-time delivery records are independent of wallets and Stars.
+const NEWS_BATCH=5;
+const NEWS_SQL=[
+  "CREATE TABLE IF NOT EXISTS news_subscribers (telegram_id TEXT PRIMARY KEY, lang TEXT NOT NULL CHECK(lang IN ('en','ru','ar')), active INTEGER NOT NULL CHECK(active IN (0,1)), consent_key TEXT NOT NULL, event_date INTEGER NOT NULL, message_id INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS news_campaigns (id TEXT PRIMARY KEY, audience TEXT NOT NULL CHECK(audience IN ('all','en','ru','ar')), body TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('active','complete')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE UNIQUE INDEX IF NOT EXISTS news_one_active ON news_campaigns(state) WHERE state='active'",
+  "CREATE TABLE IF NOT EXISTS news_deliveries (campaign_id TEXT NOT NULL REFERENCES news_campaigns(id), telegram_id TEXT NOT NULL, consent_key TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('queued','sending','sent','failed','skipped','unknown')), attempt_id TEXT, attempted_at TEXT, PRIMARY KEY(campaign_id,telegram_id))",
+  "CREATE INDEX IF NOT EXISTS news_delivery_queue ON news_deliveries(campaign_id,status,telegram_id)"
+];
+async function ensureNews(db){await db.batch(NEWS_SQL.map(q=>db.prepare(q)))}
+const NEWS_COPY={
+ en:{subscribe:"Subscribed to UNITY news. You can unsubscribe any time with /unsubscribe.",unsubscribe:"Unsubscribed from UNITY news. You can subscribe again with /subscribe.",active:"You're subscribed to UNITY news. /unsubscribe to stop.",inactive:"You're not subscribed. /subscribe to receive UNITY news.",footer:"UNITY news · /unsubscribe to stop",commands:["Subscribe to news","Unsubscribe from news","News subscription status"]},
+ ru:{subscribe:"Ты подписался на новости UNITY. Отписаться можно в любое время командой /unsubscribe.",unsubscribe:"Ты отписался от новостей UNITY. Подписаться снова можно командой /subscribe.",active:"Ты подписан на новости UNITY. Для отписки — /unsubscribe.",inactive:"Ты не подписан. Для подписки на новости UNITY — /subscribe.",footer:"Новости UNITY · Отписаться: /unsubscribe",commands:["Подписаться на новости","Отписаться от новостей","Статус подписки"]},
+ ar:{subscribe:"تم اشتراكك في أخبار UNITY. يمكنك إلغاء الاشتراك في أي وقت باستخدام /unsubscribe.",unsubscribe:"تم إلغاء اشتراكك في أخبار UNITY. يمكنك الاشتراك مجدداً باستخدام /subscribe.",active:"أنت مشترك في أخبار UNITY. لإلغاء الاشتراك أرسل /unsubscribe.",inactive:"أنت غير مشترك. اشترك في أخبار UNITY باستخدام /subscribe.",footer:"أخبار UNITY · لإلغاء الاشتراك: /unsubscribe",commands:["الاشتراك في الأخبار","إلغاء الاشتراك في الأخبار","حالة الاشتراك"]}
+};
+async function newsCommand(db,message,command){
+  await ensureNews(db);
+  const id=String(message.from.id),lang=botLocale(message.from.language_code),copy=NEWS_COPY[lang];
+  if(command!=="news"){
+    if(!Number.isSafeInteger(message.message_id)||message.message_id<=0)return null;
+    // Ignore replayed/stale commands; a new subscription never inherits old deliveries.
+    await db.prepare(`INSERT INTO news_subscribers(telegram_id,lang,active,consent_key,event_date,message_id) VALUES(?,?,?,?,?,?)
+      ON CONFLICT(telegram_id) DO UPDATE SET lang=excluded.lang, active=excluded.active, consent_key=excluded.consent_key,event_date=excluded.event_date,message_id=excluded.message_id
+      WHERE excluded.event_date>news_subscribers.event_date OR (excluded.event_date=news_subscribers.event_date AND excluded.message_id>news_subscribers.message_id)`)
+      .bind(id,lang,command==="subscribe"?1:0,crypto.randomUUID(),message.date,message.message_id).run();
+  }
+  const row=await db.prepare("SELECT active FROM news_subscribers WHERE telegram_id=?").bind(id).first();
+  return row?.active===1?(command==="subscribe"?copy.subscribe:copy.active):(command==="unsubscribe"?copy.unsubscribe:copy.inactive);
+}
+async function newsFinish(db,id){
+  // If a worker disappeared during an external send, the outcome is unknown;
+  // never resend automatically (Telegram sendMessage has no idempotency key).
+  await db.batch([
+    db.prepare("UPDATE news_deliveries SET status='unknown' WHERE campaign_id=? AND status='sending' AND attempted_at<datetime('now','-2 minutes')").bind(id),
+    db.prepare("UPDATE news_campaigns SET state='complete' WHERE id=? AND state='active' AND NOT EXISTS(SELECT 1 FROM news_deliveries WHERE campaign_id=? AND status IN ('queued','sending'))").bind(id,id)
+  ]);
+}
+async function newsSummary(db,id){
+  if(typeof id!=="string"||!ORDER_ID.test(id))return null;
+  await newsFinish(db,id);
+  const row=await db.prepare("SELECT id,audience,body,state,created_at FROM news_campaigns WHERE id=?").bind(id).first();
+  if(!row)return null;
+  const counts={queued:0,sending:0,sent:0,failed:0,skipped:0,unknown:0};
+  const {results}=await db.prepare("SELECT status,COUNT(*) AS n FROM news_deliveries WHERE campaign_id=? GROUP BY status").bind(id).all();
+  for(const x of results)if(Object.hasOwn(counts,x.status))counts[x.status]=x.n;
+  return {...row,counts,total:Object.values(counts).reduce((a,b)=>a+b,0)};
+}
+async function newsOverview(db){
+  await ensureNews(db);
+  const subscribers={en:0,ru:0,ar:0,all:0};
+  const {results}=await db.prepare("SELECT lang,COUNT(*) AS n FROM news_subscribers WHERE active=1 GROUP BY lang").all();
+  for(const x of results)if(["en","ru","ar"].includes(x.lang)){subscribers[x.lang]=x.n;subscribers.all+=x.n}
+  const active=await db.prepare("SELECT id FROM news_campaigns WHERE state='active' LIMIT 1").first();
+  const recent=await db.prepare("SELECT id FROM news_campaigns ORDER BY created_at DESC,rowid DESC LIMIT 1").first();
+  return {ok:true,subscribers,campaign:await newsSummary(db,active?.id||recent?.id)};
+}
+async function newsCreate(db,input){
+  await ensureNews(db);
+  const id=typeof input.campaignId==="string"?input.campaignId.toLowerCase():"";
+  const audience=input.audience,body=typeof input.text==="string"?input.text.trim():"";
+  if(!ORDER_ID.test(id)||!["all","en","ru","ar"].includes(audience)||!body||body.length>1000)
+    return reply({ok:false,error:"invalid_campaign"},400);
+  const existing=()=>db.prepare("SELECT audience,body FROM news_campaigns WHERE id=?").bind(id).first();
+  try{
+    await db.batch([
+      db.prepare("INSERT INTO news_campaigns(id,audience,body,state) VALUES(?,?,?,'active')").bind(id,audience,body),
+      db.prepare("INSERT INTO news_deliveries(campaign_id,telegram_id,consent_key,status) SELECT ?,telegram_id,consent_key,'queued' FROM news_subscribers WHERE active=1 AND (?='all' OR lang=?)").bind(id,audience,audience)
+    ]);
+  }catch(e){
+    const row=await existing();
+    if(!row)return reply({ok:false,error:"campaign_active"},409);
+    if(row.audience!==audience||row.body!==body)return reply({ok:false,error:"campaign_conflict"},409);
+  }
+  return reply({ok:true,campaign:await newsSummary(db,id)});
+}
+async function newsSend(db,id,api){
+  if(typeof id!=="string"||!ORDER_ID.test(id))return reply({ok:false,error:"invalid_campaign"},400);
+  await ensureNews(db);
+  const camp=await newsSummary(db,id);
+  if(!camp)return reply({ok:false,error:"campaign_missing"},404);
+  if(camp.state!=="active")return reply({ok:true,campaign:camp});
+  const attempt=crypto.randomUUID();
+  // One outstanding batch per campaign. Claim atomically before making any send.
+  const {results:rows}=await db.prepare(`WITH candidates AS MATERIALIZED (
+    SELECT telegram_id FROM news_deliveries WHERE campaign_id=? AND status='queued'
+    AND NOT EXISTS(SELECT 1 FROM news_deliveries WHERE campaign_id=? AND status='sending')
+    ORDER BY telegram_id LIMIT ?
+  ) UPDATE news_deliveries SET status='sending',attempt_id=?,attempted_at=CURRENT_TIMESTAMP
+    WHERE campaign_id=? AND status='queued' AND telegram_id IN(SELECT telegram_id FROM candidates)
+    RETURNING telegram_id,consent_key`).bind(id,id,NEWS_BATCH,attempt,id).all();
+  await Promise.all(rows.map(async row=>{
+    let status="unknown";
+    try{
+      const sub=await db.prepare("SELECT active,lang,consent_key FROM news_subscribers WHERE telegram_id=?").bind(row.telegram_id).first();
+      if(!sub||sub.active!==1||sub.consent_key!==row.consent_key)status="skipped";
+      else{
+        try{
+          await api("sendMessage",{chat_id:row.telegram_id,text:camp.body+"\n\n"+NEWS_COPY[sub.lang].footer,allow_paid_broadcast:false});
+          status="sent";
+        }catch(e){
+          if([400,403,429].includes(e?.telegramCode))status="failed";
+          if(e?.telegramCode===403)await db.prepare("UPDATE news_subscribers SET active=0 WHERE telegram_id=? AND consent_key=?").bind(row.telegram_id,row.consent_key).run();
+        }
+      }
+    }finally{
+      await db.prepare("UPDATE news_deliveries SET status=? WHERE campaign_id=? AND telegram_id=? AND status='sending' AND attempt_id=?").bind(status,id,row.telegram_id,attempt).run();
+    }
+  }));
+  return reply({ok:true,campaign:await newsSummary(db,id)});
+}
+async function newsCancel(db,id){
+  if(typeof id!=="string"||!ORDER_ID.test(id))return reply({ok:false,error:"invalid_campaign"},400);
+  await ensureNews(db);
+  await db.prepare("UPDATE news_deliveries SET status='skipped' WHERE campaign_id=? AND status='queued'").bind(id).run();
+  const camp=await newsSummary(db,id);
+  return camp?reply({ok:true,campaign:camp}):reply({ok:false,error:"campaign_missing"},404);
+}
+
 function botLocale(code){
   const key=typeof code==="string"?code.toLowerCase().split(/[-_]/)[0]:"";
   return Object.hasOwn(BOT_TEXT,key)?key:"en";
 }
-async function handlePrivateCommand(message,api){
+async function handlePrivateCommand(db,message,api){
   if(message?.chat?.type!=="private"||message?.from?.is_bot===true||
       !Number.isSafeInteger(message?.from?.id)||message.from.id<=0||message.chat.id!==message.from.id||
       typeof message?.text!=="string"||message.text.length>256)return;
   // Do not reply to stale commands that were queued before onboarding.
   const now=Math.floor(Date.now()/1000);
   if(!Number.isSafeInteger(message.date)||message.date<now-900||message.date>now+60)return;
-  const match=/^\/(start|help|about|paysupport)(?:@[A-Za-z0-9_]{5,32})?(?:\s|$)/i.exec(message.text.trim());
+  const match=/^\/(start|help|about|paysupport|subscribe|unsubscribe|news)(?:@[A-Za-z0-9_]{5,32})?(?:\s|$)/i.exec(message.text.trim());
   if(!match)return;
   const copy=BOT_TEXT[botLocale(message.from.language_code)];
   const command=match[1].toLowerCase();
+  if(["subscribe","unsubscribe","news"].includes(command)&&(!Number.isSafeInteger(message.message_id)||message.message_id<=0))return;
   await api("sendMessage",{
     chat_id:message.chat.id,
-    text:copy[command==="start"?"welcome":command],
+    text:command==="start"?copy.welcome+"\n\n/subscribe · /unsubscribe · /news":
+      ["subscribe","unsubscribe","news"].includes(command)?await newsCommand(db,message,command):copy[command]+(command==="help"?"\n\n/subscribe · /unsubscribe · /news":""),
     reply_markup:{inline_keyboard:[[{text:copy.open,web_app:{url:BOT_APP}}]]}
   });
 }
@@ -381,7 +501,7 @@ async function handleWebhook(db, update, api) {
     }
     return reply({ok:true});
   }
-  await handlePrivateCommand(update?.message,api);
+  await handlePrivateCommand(db,update?.message,api);
   return reply({ ok: true });
 }
 
@@ -419,7 +539,7 @@ async function setupBot(env){
   if(configured!==true)throw new Error("webhook_setup_failed");
   const results=await Promise.all(["","en","ru","ar"].map(lang=>telegram(env,"setMyCommands",{
     ...(lang?{language_code:lang}:{}),
-    commands:BOT_COMMANDS.map((command,i)=>({command,description:BOT_TEXT[lang||"en"].commands[i]}))
+    commands:BOT_COMMANDS.map((command,i)=>({command,description:[...BOT_TEXT[lang||"en"].commands,...NEWS_COPY[lang||"en"].commands][i]}))
   })));
   if(!results.every(x=>x===true))throw new Error("bot_commands_failed");
   return reply({ok:true,configured:true,commands_configured:true,secret_ready:true,conflict:false});
@@ -576,7 +696,7 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "bot-onboarding-1", bot_commands:true,
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "news-preview-1", bot_commands:true, news_subscriptions:true,
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET), admin_configured: Boolean(adminId(env)), support_schema: await supportSchema(env.DB), fundraising: "closed" },
@@ -584,7 +704,7 @@ export default {
       }
 
       if (request.method !== "POST" ||
-          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname", "/admin/stats", "/admin/bot/status", "/admin/bot/setup"].includes(path))
+          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname", "/admin/stats", "/admin/bot/status", "/admin/bot/setup", "/admin/news/status", "/admin/news/create", "/admin/news/send", "/admin/news/cancel"].includes(path))
         return reply({ ok: false, error: "not_found" }, 404);
       if (!env.BOT_TOKEN || !env.DB)
         return reply({ ok: false, error: "not_configured" }, 503);
@@ -606,10 +726,14 @@ export default {
 
       const db = env.DB;
       const id = account.id;
-      if(["/admin/stats","/admin/bot/status","/admin/bot/setup"].includes(path)){
+      if(["/admin/stats","/admin/bot/status","/admin/bot/setup","/admin/news/status","/admin/news/create","/admin/news/send","/admin/news/cancel"].includes(path)){
         if(!isAdmin(env,id))return reply({ok:false,error:"admin_denied"},403);
         if(path==="/admin/bot/status")return await botStatus(env);
         if(path==="/admin/bot/setup")return await setupBot(env);
+        if(path==="/admin/news/status")return reply(await newsOverview(db));
+        if(path==="/admin/news/create")return await newsCreate(db,body);
+        if(path==="/admin/news/send")return await newsSend(db,body.campaignId,(method,payload)=>telegram(env,method,payload));
+        if(path==="/admin/news/cancel")return await newsCancel(db,body.campaignId);
         return reply(await adminStats(db));
       }
       await register(db, id, account.startParam);
