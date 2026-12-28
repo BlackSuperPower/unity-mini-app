@@ -313,7 +313,7 @@ async function validWebhookSecret(request, secret) {
 }
 
 // Private command replies and the payment circuit have separate gates.
-const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=20";
+const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=21";
 const BOT_WEBHOOK = "https://unity-api.egazhev23.workers.dev/telegram/webhook";
 const BOT_TEXT = {
   en:{
@@ -730,7 +730,59 @@ function adminId(env){
   return /^[1-9][0-9]{0,15}$/.test(value)&&Number.isSafeInteger(Number(value))?value:null;
 }
 function isAdmin(env,id){return adminId(env)===id;}
+/* Public, read-only reporting. No payment, publication or donation-creation route. */
+const REPORT_SQL=`CREATE TABLE IF NOT EXISTS public_transfer_reports (
+  id TEXT PRIMARY KEY,
+  partner_name TEXT NOT NULL CHECK(length(partner_name) BETWEEN 1 AND 120),
+  amount_usd_cents INTEGER NOT NULL CHECK(typeof(amount_usd_cents)='integer' AND amount_usd_cents BETWEEN 1 AND 1000000000),
+  transfer_date TEXT NOT NULL,
+  evidence_url TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published','withdrawn'))
+)`;
+async function reportSchema(db){
+  return !!await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='public_transfer_reports'").first();
+}
+async function ensureReportSchema(db){
+  if(!await reportSchema(db))await db.prepare(REPORT_SQL).run();
+}
+function publicEvidence(raw){
+  if(typeof raw!=="string"||raw.length>1500)return null;
+  try{
+    const url=new URL(raw);
+    if(url.protocol!=="https:"||!url.hostname.includes(".")||url.username||url.password||url.search||url.hash||url.port)return null;
+    return url.href;
+  }catch{return null}
+}
+function validReportDate(value){
+  if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  const time=Date.parse(value+"T00:00:00Z");
+  return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===value&&value<=new Date().toISOString().slice(0,10);
+}
+async function publicReport(db) {
+  const overview=await db.prepare("SELECT COUNT(*) AS registered_accounts FROM users").first();
+  const ready=await supportSchema(db);
+  const receipts=ready?await db.prepare(`SELECT COUNT(*) AS receipts,COUNT(DISTINCT telegram_id) AS supporters,
+    COALESCE(SUM(amount_usd_cents),0) AS total FROM support_contributions WHERE status='verified'`).first():null;
+  // Avoid exposing a single user's amount via a small cohort; zero stays an exact zero.
+  const suppressed=!!receipts&&receipts.supporters>0&&receipts.supporters<5;
+  const reportsReady=await reportSchema(db);
+  const rows=reportsReady?(await db.prepare(`SELECT partner_name,amount_usd_cents,transfer_date,evidence_url
+    FROM public_transfer_reports WHERE status='published' ORDER BY transfer_date DESC,id DESC LIMIT 50`).all()).results:[];
+  const reports=rows.flatMap(row=>{
+    const url=publicEvidence(row.evidence_url);
+    return url&&validReportDate(row.transfer_date)&&typeof row.partner_name==="string"&&row.partner_name.trim()&&row.partner_name.length<=120&&
+      Number.isSafeInteger(row.amount_usd_cents)&&row.amount_usd_cents>0?
+      [{partner:row.partner_name,amount_usd_cents:row.amount_usd_cents,date:row.transfer_date,evidence_url:url}]:[];
+  });
+  return {ok:true,report_version:1,fundraising_open:false,partner_status:"pending",
+    registered_accounts:overview.registered_accounts,
+    support_ready:ready,verified_supporters:receipts?.supporters??null,
+    verified_receipts:receipts?.receipts??null,verified_usd_cents:suppressed?null:receipts?.total??null,small_cohort:suppressed,
+    reports_ready:reportsReady,reports,as_of:new Date().toISOString()};
+}
+
 async function adminStats(db){
+  await ensureReportSchema(db);
   const overview=await db.prepare(`SELECT
     (SELECT COUNT(*) FROM users) AS users,
     (SELECT COUNT(*) FROM users WHERE created_at>=datetime('now','-1 day')) AS new_24h,
@@ -774,13 +826,17 @@ export default {
     try {
       if (request.method === "POST" && path === "/telegram/webhook")
         return await webhook(request, env);
+      if (request.method === "GET" && path === "/public/report") {
+        if(!env.DB)return reply({ok:false,error:"not_configured"},503);
+        return reply(await publicReport(env.DB));
+      }
       if (request.method === "GET" && ["/", "/health"].includes(path)) {
         const tables = await env.DB.prepare(
           "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'demo_transactions', 'referral_codes', 'referrals', 'demo_unlocks')"
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "alerts-preview-1", bot_commands:true, news_subscriptions:true, personal_alerts:true,
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "reporting-preview-1", public_reporting:true, bot_commands:true, news_subscriptions:true, personal_alerts:true,
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET), admin_configured: Boolean(adminId(env)), support_schema: await supportSchema(env.DB), fundraising: "closed" },
