@@ -16,9 +16,44 @@ function reply(data, status = 200) {
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
       "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+      "X-Frame-Options": "DENY",
       "Vary": "Origin"
     }
   });
+}
+
+// Enforce a byte (not character) limit before parsing JSON. Do not retain oversized bodies.
+async function readJsonObject(request, limit) {
+  const size = request.headers.get("Content-Length");
+  if (size !== null && Number(size) > limit) return {error:"body_too_large",status:413};
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("Content-Type") || ""))
+    return {error:"unsupported_media_type",status:415};
+  if (!request.body) return {error:"bad_json",status:400};
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder("utf-8", {fatal:true});
+  let bytes=0, raw="";
+  try {
+    while (true) {
+      const {done,value}=await reader.read();
+      if(done)break;
+      bytes+=value.byteLength;
+      if(bytes>limit){
+        try {await reader.cancel()} catch {}
+        return {error:"body_too_large",status:413};
+      }
+      raw+=decoder.decode(value,{stream:true});
+    }
+    raw+=decoder.decode();
+    const data=JSON.parse(raw);
+    if(!data || typeof data!=="object" || Array.isArray(data))return {error:"bad_json",status:400};
+    return {data};
+  } catch {
+    try {await reader.cancel()} catch {}
+    return {error:"bad_json",status:400};
+  } finally {reader.releaseLock()}
 }
 
 async function hmacKey(key) {
@@ -313,7 +348,7 @@ async function validWebhookSecret(request, secret) {
 }
 
 // Private command replies and the payment circuit have separate gates.
-const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=28";
+const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=29";
 const BOT_WEBHOOK = "https://unity-api.egazhev23.workers.dev/telegram/webhook";
 const BOT_TEXT = {
   en:{
@@ -593,12 +628,10 @@ async function webhook(request, env) {
   if (!await validWebhookSecret(request, env.WEBHOOK_SECRET))
     return reply({ ok: false, error: "unauthorized" }, 401);
   if(!env.BOT_TOKEN)return reply({ok:false,error:"not_configured"},503);
-  if(Number(request.headers.get("Content-Length"))>65536)return reply({ok:false,error:"body_too_large"},413);
-  const raw = await request.text();
-  if (raw.length > 65536) return reply({ ok: false, error: "body_too_large" }, 413);
-  let update;
-  try {update=JSON.parse(raw)}catch{return reply({ok:false,error:"bad_json"},400)}
-  return handleWebhook(env.DB,update,(method,payload)=>telegram(env,method,payload));
+  if(!env.DB)return reply({ok:false,error:"not_configured"},503);
+  const parsed=await readJsonObject(request,65536);
+  if(parsed.error)return reply({ok:false,error:parsed.error},parsed.status);
+  return handleWebhook(env.DB,parsed.data,(method,payload)=>telegram(env,method,payload));
 }
 
 // Only a Telegram-authenticated owner can inspect or explicitly activate the bot.
@@ -799,7 +832,27 @@ async function publicReport(db) {
     reports_ready:reportsReady,reports,as_of:new Date().toISOString()};
 }
 
-async function adminStats(db){
+// Owner-only read-only reconciliation. Aggregate counts, never account IDs.
+async function releaseReadiness(db,env,starsReady,supportReady){
+  const checks=await db.prepare(`WITH credits AS (
+     SELECT telegram_id,SUM(amount) AS total FROM demo_transactions GROUP BY telegram_id
+   ), spending AS (
+     SELECT telegram_id,SUM(cost) AS total FROM demo_unlocks GROUP BY telegram_id
+   )
+   SELECT
+     (SELECT COUNT(*) FROM users u LEFT JOIN credits c ON c.telegram_id=u.telegram_id
+      LEFT JOIN spending s ON s.telegram_id=u.telegram_id
+      WHERE u.demo_balance<>COALESCE(c.total,0)-COALESCE(s.total,0)
+         OR u.demo_balance<0 OR u.demo_balance>?) AS wallet_mismatches,
+     (SELECT COUNT(*) FROM demo_transactions t LEFT JOIN users u ON u.telegram_id=t.telegram_id WHERE u.telegram_id IS NULL)
+     + (SELECT COUNT(*) FROM demo_unlocks t LEFT JOIN users u ON u.telegram_id=t.telegram_id WHERE u.telegram_id IS NULL) AS orphan_entries
+   `).bind(MAX_BALANCE).first();
+  return {version:1,wallet_mismatches:checks.wallet_mismatches,orphan_entries:checks.orphan_entries,
+    activity_schema:await activitySchema(db),stars_schema:starsReady,support_schema:supportReady,
+    webhook_secret_valid:typeof env.WEBHOOK_SECRET==="string"&&/^[A-Za-z0-9_-]{32,256}$/.test(env.WEBHOOK_SECRET),
+    payments_locked:!STARS_ACTIVE,fundraising_locked:true};
+}
+async function adminStats(db,env){
   await ensureReportSchema(db);
   const overview=await db.prepare(`SELECT
     (SELECT COUNT(*) FROM users) AS users,
@@ -828,7 +881,7 @@ async function adminStats(db){
     COUNT(CASE WHEN status='reversed' THEN 1 END) AS reversed_receipts
     FROM support_contributions`).first():null;
   return {ok:true,overview,items,stars,aid,stars_enabled:STARS_ACTIVE&&starsReady,
-    fundraising_open:false,net_income:null,as_of:new Date().toISOString()};
+    fundraising_open:false,net_income:null,readiness:await releaseReadiness(db,env,starsReady,supportReady),as_of:new Date().toISOString()};
 }
 
 // Fixed destination; never accept chat IDs or API methods from clients.
@@ -1133,12 +1186,13 @@ export default {
         return reply(await publicReport(env.DB));
       }
       if (request.method === "GET" && ["/", "/health"].includes(path)) {
+        if(!env.DB)return reply({ok:false,error:"not_configured"},503);
         const tables = await env.DB.prepare(
           "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name IN ('users', 'demo_transactions', 'referral_codes', 'referrals', 'demo_unlocks')"
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "community-2", activity_tasks:true, personal_history:true, feedback:true, activity_schema:await activitySchema(env.DB), channel_admin:true, public_reporting:true, public_organizations:true, bot_commands:true, news_subscriptions:true, personal_alerts:true,
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "readiness-1", readiness_checks:true, activity_tasks:true, personal_history:true, feedback:true, activity_schema:await activitySchema(env.DB), channel_admin:true, public_reporting:true, public_organizations:true, bot_commands:true, news_subscriptions:true, personal_alerts:true,
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET), admin_configured: Boolean(adminId(env)), support_schema: await supportSchema(env.DB), fundraising: "closed" },
@@ -1151,17 +1205,9 @@ export default {
       if (!env.BOT_TOKEN || !env.DB)
         return reply({ ok: false, error: "not_configured" }, 503);
 
-      let body;
-      try {
-        if (Number(request.headers.get("Content-Length")) > 20000)
-          return reply({ ok: false, error: "body_too_large" }, 413);
-        const raw = await request.text();
-        if (raw.length > 20000)
-          return reply({ ok: false, error: "body_too_large" }, 413);
-        body = JSON.parse(raw);
-      } catch {
-        return reply({ ok: false, error: "bad_json" }, 400);
-      }
+      const parsed = await readJsonObject(request,20000);
+      if(parsed.error)return reply({ok:false,error:parsed.error},parsed.status);
+      const body=parsed.data;
 
       const account = await authenticate(body?.initData, env.BOT_TOKEN);
       if (!account) return reply({ ok: false, error: "unauthorized" }, 401);
@@ -1178,7 +1224,7 @@ export default {
         if(path==="/admin/news/create")return await newsCreate(db,body);
         if(path==="/admin/news/send")return await newsSend(db,body.campaignId,(method,payload)=>telegram(env,method,payload));
         if(path==="/admin/news/cancel")return await newsCancel(db,body.campaignId);
-        return reply(await adminStats(db));
+        return reply(await adminStats(db,env));
       }
       const activityReady=await ensureActivity(db);
       if(path==="/activity/claim"&&!activityReady)return reply({ok:false,error:"activity_unavailable"},503);
