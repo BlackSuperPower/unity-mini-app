@@ -313,7 +313,7 @@ async function validWebhookSecret(request, secret) {
 }
 
 // Private command replies and the payment circuit have separate gates.
-const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=25";
+const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=28";
 const BOT_WEBHOOK = "https://unity-api.egazhev23.workers.dev/telegram/webhook";
 const BOT_TEXT = {
   en:{
@@ -1050,6 +1050,69 @@ async function claimActivity(db,env,id,task){
  return reply({...await wallet(db,id,env),activity_claim:{added,already:added===0}});
 }
 
+// Private community features. No payment or fundraising code is changed.
+const HISTORY_PAGE=40;
+const ACTIVITY_LEDGER_KIND=`CASE
+ WHEN substr(id,1,length('activity:'||telegram_id||':daily:'))='activity:'||telegram_id||':daily:' THEN 'daily'
+ WHEN id='activity:'||telegram_id||':channel' THEN 'channel'
+ WHEN id='activity:'||telegram_id||':invite_1' THEN 'invite_1'
+ WHEN id='activity:'||telegram_id||':invite_3' THEN 'invite_3'
+ WHEN id='activity:'||telegram_id||':invite_10' THEN 'invite_10'
+ WHEN id='activity:'||telegram_id||':invite_25' THEN 'invite_25'
+ ELSE 'credit' END`;
+function pageOffset(value){return value===undefined?0:Number.isSafeInteger(value)&&value>=0&&value<=1000000?value:null}
+async function accountHistory(db,id,body){
+ const offset=pageOffset(body.offset);if(offset===null)return reply({ok:false,error:'invalid_page'},400);
+ const rows=(await db.prepare(`SELECT kind,amount,item_id,created_at FROM (
+ SELECT ${ACTIVITY_LEDGER_KIND} AS kind,amount,NULL AS item_id,created_at,'tx:'||id AS sort_key FROM demo_transactions WHERE telegram_id=?
+ UNION ALL
+ SELECT 'purchase',-cost,item_id,created_at,'buy:'||item_id FROM demo_unlocks WHERE telegram_id=?
+ ) ORDER BY created_at DESC,sort_key DESC LIMIT ? OFFSET ?`).bind(id,id,HISTORY_PAGE+1,offset).all()).results;
+ return reply({ok:true,history_version:1,entries:rows.slice(0,HISTORY_PAGE),next_offset:rows.length>HISTORY_PAGE?offset+HISTORY_PAGE:null});
+}
+const FEEDBACK_LIMIT=3;
+async function ensureFeedback(db){
+ await db.batch([
+  db.prepare(`CREATE TABLE IF NOT EXISTS community_feedback(
+   id TEXT PRIMARY KEY, telegram_id TEXT NOT NULL REFERENCES users(telegram_id),
+   category TEXT NOT NULL CHECK(category IN ('bug','idea','other')), message TEXT NOT NULL CHECK(length(message) BETWEEN 5 AND 1000),
+   created_at INTEGER NOT NULL, read_at INTEGER)`),
+  db.prepare('CREATE INDEX IF NOT EXISTS community_feedback_user_time ON community_feedback(telegram_id,created_at)'),
+  db.prepare('CREATE INDEX IF NOT EXISTS community_feedback_time ON community_feedback(created_at DESC,id)')
+ ]);
+}
+async function submitFeedback(db,id,body){
+ const requestId=typeof body.requestId==='string'?body.requestId.toLowerCase():'';
+ const category=body.category;
+ const message=typeof body.message==='string'?body.message.trim():'';
+ if(!ORDER_ID.test(requestId)||!['bug','idea','other'].includes(category)||message.length<5||message.length>1000||body.confirmed!==true||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(message))
+  return reply({ok:false,error:'invalid_feedback'},400);
+ await ensureFeedback(db);
+ const key=id+':'+requestId, now=Date.now();
+ const previous=()=>db.prepare('SELECT category,message FROM community_feedback WHERE id=? AND telegram_id=?').bind(key,id).first();
+ const same=(row)=>row.category===category&&row.message===message;
+ let existing=await previous();
+ if(existing)return same(existing)?reply({ok:true,accepted:true}):reply({ok:false,error:'feedback_conflict'},409);
+ const inserted=await db.prepare(`INSERT OR IGNORE INTO community_feedback(id,telegram_id,category,message,created_at)
+  SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM community_feedback WHERE telegram_id=? AND created_at>=?) < ?
+  RETURNING id`).bind(key,id,category,message,now,id,now-86400000,FEEDBACK_LIMIT).first();
+ if(inserted)return reply({ok:true,accepted:true});
+ existing=await previous();
+ if(existing)return same(existing)?reply({ok:true,accepted:true}):reply({ok:false,error:'feedback_conflict'},409);
+ return reply({ok:false,error:'feedback_limit'},429);
+}
+async function feedbackInbox(db,body,read=false){
+ const offset=pageOffset(body.offset);if(offset===null)return reply({ok:false,error:'invalid_page'},400);
+ await ensureFeedback(db);
+ if(read){
+   if(typeof body.feedbackId!=='string'||!/^\d{1,16}:[0-9a-f-]{36}$/.test(body.feedbackId))return reply({ok:false,error:'invalid_feedback'},400);
+   await db.prepare('UPDATE community_feedback SET read_at=COALESCE(read_at,?) WHERE id=?').bind(Date.now(),body.feedbackId).run();
+ }
+ const rows=(await db.prepare('SELECT id,telegram_id,category,message,created_at,read_at FROM community_feedback ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?').bind(HISTORY_PAGE+1,offset).all()).results;
+ const unread=await db.prepare('SELECT COUNT(*) AS n FROM community_feedback WHERE read_at IS NULL').first();
+ return reply({ok:true,feedback_version:1,entries:rows.slice(0,HISTORY_PAGE),unread:unread.n,next_offset:rows.length>HISTORY_PAGE?offset+HISTORY_PAGE:null});
+}
+
 export default {
   async scheduled(controller,env,ctx){await channelTick(env,Date.now())},
   async fetch(request, env, ctx) {
@@ -1075,7 +1138,7 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "activity-1", activity_tasks:true, activity_schema:await activitySchema(env.DB), channel_admin:true, public_reporting:true, public_organizations:true, bot_commands:true, news_subscriptions:true, personal_alerts:true,
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "community-2", activity_tasks:true, personal_history:true, feedback:true, activity_schema:await activitySchema(env.DB), channel_admin:true, public_reporting:true, public_organizations:true, bot_commands:true, news_subscriptions:true, personal_alerts:true,
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET), admin_configured: Boolean(adminId(env)), support_schema: await supportSchema(env.DB), fundraising: "closed" },
@@ -1083,7 +1146,7 @@ export default {
       }
 
       if (request.method !== "POST" ||
-          !["/me", "/activity/claim", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname", "/admin/stats", "/admin/bot/status", "/admin/bot/setup", "/admin/news/status", "/admin/news/create", "/admin/news/send", "/admin/news/cancel", "/admin/channel/status", "/admin/channel/create", "/admin/channel/cancel", "/admin/channel/weekly"].includes(path))
+          !["/me", "/activity/claim", "/activity/history", "/feedback/submit", "/admin/feedback/list", "/admin/feedback/read", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname", "/admin/stats", "/admin/bot/status", "/admin/bot/setup", "/admin/news/status", "/admin/news/create", "/admin/news/send", "/admin/news/cancel", "/admin/channel/status", "/admin/channel/create", "/admin/channel/cancel", "/admin/channel/weekly"].includes(path))
         return reply({ ok: false, error: "not_found" }, 404);
       if (!env.BOT_TOKEN || !env.DB)
         return reply({ ok: false, error: "not_configured" }, 503);
@@ -1105,8 +1168,9 @@ export default {
 
       const db = env.DB;
       const id = account.id;
-      if(["/admin/stats","/admin/bot/status","/admin/bot/setup","/admin/news/status","/admin/news/create","/admin/news/send","/admin/news/cancel", "/admin/channel/status", "/admin/channel/create", "/admin/channel/cancel", "/admin/channel/weekly"].includes(path)){
+      if(["/admin/feedback/list","/admin/feedback/read","/admin/stats","/admin/bot/status","/admin/bot/setup","/admin/news/status","/admin/news/create","/admin/news/send","/admin/news/cancel", "/admin/channel/status", "/admin/channel/create", "/admin/channel/cancel", "/admin/channel/weekly"].includes(path)){
         if(!isAdmin(env,id))return reply({ok:false,error:"admin_denied"},403);
+        if(path.startsWith("/admin/feedback/"))return await feedbackInbox(db,body,path.endsWith("/read"));
         if(path.startsWith("/admin/channel/"))return await channelAdmin(env,path.split("/").pop(),body);
         if(path==="/admin/bot/status")return await botStatus(env);
         if(path==="/admin/bot/setup")return await setupBot(env);
@@ -1122,6 +1186,8 @@ export default {
       const newReferralCandidate=await register(db, id, account.startParam);
       if(newReferralCandidate)await runAlert(ctx,()=>referralAlert(db,env,id,signupAt));
 
+      if (path === "/activity/history")return await accountHistory(db,id,body);
+      if (path === "/feedback/submit")return await submitFeedback(db,id,body);
       if (path === "/activity/claim")return await claimActivity(db,env,id,body.task);
       if (path === "/support/visibility")return await setSupportVisibility(db,id,body.visible);
       if (path === "/profile/nickname")return await setNickname(db,id,body.nickname);
