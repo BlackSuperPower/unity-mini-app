@@ -108,7 +108,7 @@ async function referralCode(db, id) {
   return row.code;
 }
 
-async function buy(db, id, itemId) {
+async function buy(db, id, itemId, env) {
   if (typeof itemId !== "string" || !Object.hasOwn(SHOP, itemId))
     return reply({ ok: false, error: "invalid_item" }, 400);
   const cost = SHOP[itemId];
@@ -136,10 +136,10 @@ async function buy(db, id, itemId) {
       }
     }
   }
-  return reply(await wallet(db, id));
+  return reply(await wallet(db, id, env));
 }
 
-async function wallet(db, id) {
+async function wallet(db, id, env) {
   const user = await db.prepare(
     "SELECT demo_balance, created_at FROM users WHERE telegram_id = ?"
   ).bind(id).first();
@@ -157,7 +157,7 @@ async function wallet(db, id) {
   const paid = schemaReady ? await db.prepare(
     "SELECT balance FROM paid_wallets WHERE telegram_id=?"
   ).bind(id).first() : null;
-  return { ok: true, support: await supportState(db,id), paid_balance: schemaReady ? (paid?.balance ?? 0) : null,
+  return { ok: true, account_id:id, admin_allowed:isAdmin(env,id), support: await supportState(db,id), paid_balance: schemaReady ? (paid?.balance ?? 0) : null,
     stars_available: STARS_ACTIVE && schemaReady, star_packs: PACKS,
     demo_balance: user.demo_balance,
     created_at: user.created_at, history: results,
@@ -433,6 +433,44 @@ async function setSupportVisibility(db,id,visible) {
 }
 
 
+// Administrator permission comes only from the server environment and the
+// Telegram-signed identity; never from a nickname or client-supplied flag.
+function adminId(env){
+  const value=typeof env?.ADMIN_TELEGRAM_ID==="string"?env.ADMIN_TELEGRAM_ID.trim():"";
+  return /^[1-9][0-9]{0,15}$/.test(value)&&Number.isSafeInteger(Number(value))?value:null;
+}
+function isAdmin(env,id){return adminId(env)===id;}
+async function adminStats(db){
+  const overview=await db.prepare(`SELECT
+    (SELECT COUNT(*) FROM users) AS users,
+    (SELECT COUNT(*) FROM users WHERE created_at>=datetime('now','-1 day')) AS new_24h,
+    (SELECT COUNT(*) FROM users WHERE created_at>=datetime('now','-7 days')) AS new_7d,
+    (SELECT COUNT(*) FROM (SELECT telegram_id FROM users WHERE created_at>=datetime('now','-7 days')
+      UNION SELECT telegram_id FROM demo_transactions WHERE created_at>=datetime('now','-7 days')
+      UNION SELECT telegram_id FROM demo_unlocks WHERE created_at>=datetime('now','-7 days'))) AS active_7d,
+    (SELECT COUNT(*) FROM referrals) AS referrals,
+    (SELECT COUNT(*) FROM demo_transactions) AS demo_credits,
+    (SELECT COALESCE(SUM(amount),0) FROM demo_transactions) AS demo_issued,
+    (SELECT COALESCE(SUM(demo_balance),0) FROM users) AS demo_balance,
+    (SELECT COUNT(*) FROM demo_unlocks) AS demo_purchases,
+    (SELECT COALESCE(SUM(cost),0) FROM demo_unlocks) AS demo_spent
+  `).first();
+  const items=(await db.prepare("SELECT item_id, COUNT(*) AS purchases FROM demo_unlocks GROUP BY item_id ORDER BY purchases DESC,item_id").all()).results;
+  const starsReady=await starsSchema(db);
+  const supportReady=await supportSchema(db);
+  const stars=starsReady?await db.prepare(`SELECT COUNT(*) AS payments,COALESCE(SUM(r.stars),0) AS gross_stars,COALESCE(SUM(r.coins),0) AS issued_coins
+    FROM star_receipts r JOIN star_orders o ON r.order_id=o.id
+    WHERE o.status='paid' AND r.telegram_id=o.telegram_id AND r.charge_id=o.telegram_charge_id AND r.stars=o.stars AND r.coins=o.coins`).first():null;
+  const aid=supportReady?await db.prepare(`SELECT
+    COUNT(CASE WHEN status='verified' THEN 1 END) AS verified_receipts,
+    COUNT(DISTINCT CASE WHEN status='verified' THEN telegram_id END) AS supporters,
+    COALESCE(SUM(CASE WHEN status='verified' THEN amount_usd_cents ELSE 0 END),0) AS verified_usd_cents,
+    COUNT(CASE WHEN status='reversed' THEN 1 END) AS reversed_receipts
+    FROM support_contributions`).first():null;
+  return {ok:true,overview,items,stars,aid,stars_enabled:STARS_ACTIVE&&starsReady,
+    fundraising_open:false,net_income:null,as_of:new Date().toISOString()};
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -452,15 +490,15 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "support-preview-3",
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "admin-preview-1",
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
-          webhook_secret_set: Boolean(env.WEBHOOK_SECRET), support_schema: await supportSchema(env.DB), fundraising: "closed" },
+          webhook_secret_set: Boolean(env.WEBHOOK_SECRET), admin_configured: Boolean(adminId(env)), support_schema: await supportSchema(env.DB), fundraising: "closed" },
           ready ? 200 : 503);
       }
 
       if (request.method !== "POST" ||
-          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname"].includes(path))
+          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname", "/admin/stats"].includes(path))
         return reply({ ok: false, error: "not_found" }, 404);
       if (!env.BOT_TOKEN || !env.DB)
         return reply({ ok: false, error: "not_configured" }, 503);
@@ -482,6 +520,10 @@ export default {
 
       const db = env.DB;
       const id = account.id;
+      if(path==="/admin/stats"){
+        if(!isAdmin(env,id))return reply({ok:false,error:"admin_denied"},403);
+        return reply(await adminStats(db));
+      }
       await register(db, id, account.startParam);
 
       if (path === "/support/visibility")return await setSupportVisibility(db,id,body.visible);
@@ -497,7 +539,7 @@ export default {
       }
 
       if (path === "/demo/buy")
-        return await buy(db, id, body.itemId);
+        return await buy(db, id, body.itemId, env);
 
       if (path === "/demo/credit") {
         const amount = body.amount;
@@ -539,7 +581,7 @@ export default {
           return reply({ ok: false, error: "request_id_conflict" }, 409);
       }
 
-      return reply(await wallet(db, id));
+      return reply(await wallet(db, id, env));
     } catch {
       return reply({ ok: false, error: "server_error" }, 500);
     }
