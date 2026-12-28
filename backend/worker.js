@@ -170,9 +170,9 @@ async function wallet(db, id) {
 // No environment variable or request can enable live Stars.
 const STARS_ACTIVE = false;
 const PACKS = {
-  starter: { stars: 10, coins: 100 },
-  standard: { stars: 25, coins: 250 },
-  large: { stars: 50, coins: 500 }
+  starter: { stars: 100, coins: 100 },
+  standard: { stars: 250, coins: 250 },
+  large: { stars: 500, coins: 500 }
 };
 const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const STAR_TABLES = "'star_orders','paid_wallets','star_precheckouts','star_receipts'";
@@ -358,7 +358,7 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "stars-preview-1",
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "stars-preview-2",
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET) },
