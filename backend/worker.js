@@ -310,34 +310,120 @@ async function validWebhookSecret(request, secret) {
   return diff === 0;
 }
 
+// Private command replies and the payment circuit have separate gates.
+const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=18";
+const BOT_WEBHOOK = "https://unity-api.egazhev23.workers.dev/telegram/webhook";
+const BOT_TEXT = {
+  en:{
+    open:"Open UNITY",welcome:"Welcome to UNITY! 🌿\n\nOne community. One purpose. Explore your demo wallet, profile, badges and the support leaderboard.\n\nThis is a demo: no real payments or fundraising are open.",
+    help:"UNITY help\n\n/start — welcome and open the app\n/help — this guide\n/about — about the project\n/paysupport — payment information\n\nChoose your language in the app profile. Real payments and fundraising are not open. Do not send passwords, tokens or payment details in this chat.",
+    about:"UNITY is a digital community with a planned humanitarian initiative for Palestinian civilians. The demo coins have no monetary value. The fundraising campaign is not open; a verified partner and transparent reporting are required first.",
+    paysupport:"Real purchases are disabled in UNITY. No money or Stars should be sent to this bot for purchases or donations. A staffed payment support channel will be announced before payments are enabled. Never send passwords or payment credentials.",
+    paymentOff:"UNITY payments are currently disabled.",
+    commands:["Open UNITY","Help and commands","About UNITY","Payment support"]
+  },
+  ru:{
+    open:"Открыть UNITY",welcome:"Добро пожаловать в UNITY! 🌿\n\nОдно сообщество. Одна цель. Открой свой демо-кошелёк, профиль, значки и рейтинг поддержки.\n\nСейчас это демо: реальные платежи и благотворительный сбор закрыты.",
+    help:"Помощь UNITY\n\n/start — приветствие и запуск приложения\n/help — список команд\n/about — о проекте\n/paysupport — информация о платежах\n\nЯзык приложения можно выбрать в профиле. Реальные платежи и сбор средств закрыты. Не отправляй пароли, токены или платёжные данные в этот чат.",
+    about:"UNITY — цифровое сообщество с планируемой гуманитарной инициативой для мирных жителей Палестины. Тестовые коины не имеют денежной стоимости. Сбор средств ещё не открыт: сначала нужен проверенный партнёр и прозрачная отчётность.",
+    paysupport:"Реальные покупки в UNITY отключены. Не отправляй этому боту деньги или Stars за покупки и пожертвования. Канал поддержки по платежам с оператором будет объявлен до их запуска. Никогда не отправляй пароли и платёжные реквизиты.",
+    paymentOff:"Платежи UNITY сейчас отключены.",
+    commands:["Открыть UNITY","Помощь и команды","О проекте","Поддержка по платежам"]
+  },
+  ar:{
+    open:"فتح UNITY",welcome:"مرحباً بك في UNITY! 🌿\n\nمجتمع واحد. هدف واحد. استكشف محفظتك التجريبية وملفك الشخصي والشارات وقائمة الدعم.\n\nهذه نسخة تجريبية: المدفوعات الحقيقية وجمع التبرعات غير متاحين حالياً.",
+    help:"مساعدة UNITY\n\n/start — الترحيب وفتح التطبيق\n/help — دليل الأوامر\n/about — عن المشروع\n/paysupport — معلومات المدفوعات\n\nيمكنك اختيار لغة التطبيق في الملف الشخصي. المدفوعات الحقيقية وجمع التبرعات مغلقان. لا ترسل كلمات المرور أو الرموز السرية أو بيانات الدفع في هذه المحادثة.",
+    about:"UNITY مجتمع رقمي يخطط لمبادرة إنسانية لمساعدة المدنيين في فلسطين. العملات التجريبية بلا قيمة مالية. لم يبدأ جمع التبرعات؛ يلزم أولاً التحقق من شريك مناسب وتوفير تقارير شفافة.",
+    paysupport:"المشتريات الحقيقية معطلة في UNITY. لا ترسل المال أو نجوم تيليجرام إلى هذا البوت مقابل المشتريات أو التبرعات. سيُعلن عن قناة دعم يشرف عليها موظف قبل تفعيل المدفوعات. لا ترسل كلمات المرور أو بيانات الدفع.",
+    paymentOff:"مدفوعات UNITY معطلة حالياً.",
+    commands:["فتح UNITY","المساعدة والأوامر","عن UNITY","دعم المدفوعات"]
+  }
+};
+const BOT_COMMANDS=["start","help","about","paysupport"];
+function botLocale(code){
+  const key=typeof code==="string"?code.toLowerCase().split(/[-_]/)[0]:"";
+  return Object.hasOwn(BOT_TEXT,key)?key:"en";
+}
+async function handlePrivateCommand(message,api){
+  if(message?.chat?.type!=="private"||message?.from?.is_bot===true||
+      !Number.isSafeInteger(message?.from?.id)||message.from.id<=0||message.chat.id!==message.from.id||
+      typeof message?.text!=="string"||message.text.length>256)return;
+  // Do not reply to stale commands that were queued before onboarding.
+  const now=Math.floor(Date.now()/1000);
+  if(!Number.isSafeInteger(message.date)||message.date<now-900||message.date>now+60)return;
+  const match=/^\/(start|help|about|paysupport)(?:@[A-Za-z0-9_]{5,32})?(?:\s|$)/i.exec(message.text.trim());
+  if(!match)return;
+  const copy=BOT_TEXT[botLocale(message.from.language_code)];
+  const command=match[1].toLowerCase();
+  await api("sendMessage",{
+    chat_id:message.chat.id,
+    text:copy[command==="start"?"welcome":command],
+    reply_markup:{inline_keyboard:[[{text:copy.open,web_app:{url:BOT_APP}}]]}
+  });
+}
 async function handleWebhook(db, update, api) {
   if (update?.pre_checkout_query) {
     const q = update.pre_checkout_query;
-    const ok = await reserveCheckout(db, q);
+    if(typeof q.id!=="string"||!q.id||q.id.length>256)return reply({ok:false,error:"invalid_checkout"},400);
+    // Always decline checkout when disabled, even with a valid order.
+    const ok = STARS_ACTIVE && await reserveCheckout(db, q);
     await api("answerPreCheckoutQuery", {
       pre_checkout_query_id: q.id, ok,
-      ...(!ok ? { error_message: "Order is unavailable or does not match. Please request a new invoice." } : {})
+      ...(!ok ? { error_message:STARS_ACTIVE?"Order is unavailable or does not match. Please request a new invoice.":BOT_TEXT[botLocale(q.from?.language_code)].paymentOff } : {})
     });
+    return reply({ok:true});
   }
   if (update?.message?.successful_payment) {
+    // Unexpected paid events stay unacknowledged for manual review when disabled.
+    if (!STARS_ACTIVE) return reply({ok:false,error:"payments_disabled"},503);
     if (!await settlePayment(db, update.message)) {
-      // Do not acknowledge an inconsistent payment as processed.
       return reply({ ok: false, error: "payment_needs_review" }, 409);
     }
+    return reply({ok:true});
   }
+  await handlePrivateCommand(update?.message,api);
   return reply({ ok: true });
 }
 
 async function webhook(request, env) {
   if (!await validWebhookSecret(request, env.WEBHOOK_SECRET))
     return reply({ ok: false, error: "unauthorized" }, 401);
-  if (!STARS_ACTIVE)
-    return reply({ ok: false, error: "payments_disabled" }, 503);
+  if(!env.BOT_TOKEN)return reply({ok:false,error:"not_configured"},503);
+  if(Number(request.headers.get("Content-Length"))>65536)return reply({ok:false,error:"body_too_large"},413);
   const raw = await request.text();
   if (raw.length > 65536) return reply({ ok: false, error: "body_too_large" }, 413);
-  return handleWebhook(env.DB, JSON.parse(raw), (method, payload) => telegram(env, method, payload));
+  let update;
+  try {update=JSON.parse(raw)}catch{return reply({ok:false,error:"bad_json"},400)}
+  return handleWebhook(env.DB,update,(method,payload)=>telegram(env,method,payload));
 }
 
+// Only a Telegram-authenticated owner can inspect or explicitly activate the bot.
+// No arbitrary URL, chat ID, token, or outbound message can be supplied by the client.
+async function botStatus(env){
+  if(typeof env.WEBHOOK_SECRET!=="string"||!(/^[A-Za-z0-9_-]{32,256}$/).test(env.WEBHOOK_SECRET))
+    return reply({ok:true,configured:false,secret_ready:false,conflict:false,pending_updates:null});
+  const info=await telegram(env,"getWebhookInfo",{});
+  if(typeof info?.url!=="string")throw new Error("invalid_webhook_info");
+  return reply({ok:true,configured:info.url===BOT_WEBHOOK,secret_ready:true,conflict:!!info.url&&info.url!==BOT_WEBHOOK,
+    pending_updates:Number.isSafeInteger(info.pending_update_count)?info.pending_update_count:null});
+}
+async function setupBot(env){
+  if(typeof env.WEBHOOK_SECRET!=="string"||!(/^[A-Za-z0-9_-]{32,256}$/).test(env.WEBHOOK_SECRET))
+    return reply({ok:false,error:"webhook_secret_invalid"},409);
+  const previous=await telegram(env,"getWebhookInfo",{});
+  if(typeof previous?.url!=="string")throw new Error("invalid_webhook_info");
+  if(previous.url && previous.url!==BOT_WEBHOOK)
+    return reply({ok:false,error:"webhook_conflict"},409);
+  const configured=await telegram(env,"setWebhook",{url:BOT_WEBHOOK,secret_token:env.WEBHOOK_SECRET,
+    allowed_updates:["message","pre_checkout_query"],drop_pending_updates:false});
+  if(configured!==true)throw new Error("webhook_setup_failed");
+  const results=await Promise.all(["","en","ru","ar"].map(lang=>telegram(env,"setMyCommands",{
+    ...(lang?{language_code:lang}:{}),
+    commands:BOT_COMMANDS.map((command,i)=>({command,description:BOT_TEXT[lang||"en"].commands[i]}))
+  })));
+  if(!results.every(x=>x===true))throw new Error("bot_commands_failed");
+  return reply({ok:true,configured:true,commands_configured:true,secret_ready:true,conflict:false});
+}
 
 // Charity receipts are never produced by demo credits or Stars purchases.
 // Humanitarian fundraising remains closed. Only verified, non-reversed partner
@@ -490,7 +576,7 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "admin-preview-1",
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "bot-onboarding-1", bot_commands:true,
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET), admin_configured: Boolean(adminId(env)), support_schema: await supportSchema(env.DB), fundraising: "closed" },
@@ -498,7 +584,7 @@ export default {
       }
 
       if (request.method !== "POST" ||
-          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname", "/admin/stats"].includes(path))
+          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname", "/admin/stats", "/admin/bot/status", "/admin/bot/setup"].includes(path))
         return reply({ ok: false, error: "not_found" }, 404);
       if (!env.BOT_TOKEN || !env.DB)
         return reply({ ok: false, error: "not_configured" }, 503);
@@ -520,8 +606,10 @@ export default {
 
       const db = env.DB;
       const id = account.id;
-      if(path==="/admin/stats"){
+      if(["/admin/stats","/admin/bot/status","/admin/bot/setup"].includes(path)){
         if(!isAdmin(env,id))return reply({ok:false,error:"admin_denied"},403);
+        if(path==="/admin/bot/status")return await botStatus(env);
+        if(path==="/admin/bot/setup")return await setupBot(env);
         return reply(await adminStats(db));
       }
       await register(db, id, account.startParam);
