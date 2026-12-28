@@ -358,7 +358,7 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo",
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "stars-preview-1",
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET) },
