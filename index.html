@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UNITY</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #101713;
+      color: #f5f5f0;
+      font-family: Arial, sans-serif;
+    }
+    .logo {
+      font-size: 38px;
+      font-weight: 900;
+      color: #d9b66d;
+      letter-spacing: 5px;
+      margin-top: 25px;
+    }
+    .subtitle {
+      color: #a5b3a9;
+      margin-bottom: 30px;
+    }
+    .card {
+      background: #1c2921;
+      border: 1px solid #344a3a;
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .balance {
+      font-size: 32px;
+      color: #d9b66d;
+      font-weight: bold;
+      margin: 12px 0;
+    }
+    button {
+      width: 100%;
+      padding: 16px;
+      border: 0;
+      border-radius: 12px;
+      background: #d9b66d;
+      color: #142017;
+      font-size: 16px;
+      font-weight: bold;
+      margin-top: 12px;
+      cursor: pointer;
+    }
+    .secondary {
+      background: #293c30;
+      color: white;
+    }
+    .note {
+      color: #9aaba0;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="logo">UNITY</div>
+  <p class="subtitle">One community. One purpose.</p>
+
+  <div class="card">
+    <div>Your balance</div>
+    <div class="balance" id="balance">0 UC</div>
+    <p class="note">UNITY COIN — внутренняя валюта проекта.</p>
+    <button onclick="showMessage()">Get UNITY COIN</button>
+  </div>
+
+  <div class="card">
+    <h3>Humanity</h3>
+    <p>Помощь людям. Прозрачные благотворительные кампании.</p>
+    <button class="secondary" onclick="charity()">
+      Support Palestine
+    </button>
+  </div>
+
+  <div class="card">
+    <h3>Community</h3>
+    <p>Вместе создаём международное сообщество UNITY.</p>
+    <button class="secondary" onclick="community()">
+      Our community
+    </button>
+  </div>
+
+  <p class="note">
+    Prototype version. Payments and donations are not active.
+  </p>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    function showMessage() {
+      tg.showAlert("Покупка UNITY COIN скоро появится!");
+    }
+
+    function charity() {
+      tg.showAlert("Благотворительный раздел находится в разработке.");
+    }
+
+    function community() {
+      tg.showAlert("Добро пожаловать в UNITY!");
+    }
+  </script>
+</body>
+</html>
