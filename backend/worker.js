@@ -164,7 +164,7 @@ async function wallet(db, id, env) {
     demo_balance: user.demo_balance,
     created_at: user.created_at, history: results,
     referral_link: "https://t.me/unitycommunitypal_bot?startapp=ref_" + code,
-    referral_count: count.n, shop_items: SHOP,
+    referral_count: count.n, activity: await safeActivityState(db,id,count.n), shop_items: SHOP,
     purchases: purchases.results };
 }
 
@@ -313,7 +313,7 @@ async function validWebhookSecret(request, secret) {
 }
 
 // Private command replies and the payment circuit have separate gates.
-const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=24";
+const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=25";
 const BOT_WEBHOOK = "https://unity-api.egazhev23.workers.dev/telegram/webhook";
 const BOT_TEXT = {
   en:{
@@ -955,6 +955,101 @@ async function channelTick(env,now=Date.now()){
   for(const post of due)await channelDispatch(env,post.id,info,now);
 }
 
+// Activity awards are permanently separate from paid wallets and humanitarian receipts.
+const ACTIVITY_SCHEMA=[
+ `CREATE TABLE IF NOT EXISTS activity_founders (
+    number INTEGER PRIMARY KEY CHECK(number BETWEEN 1 AND 1000),
+    telegram_id TEXT NOT NULL UNIQUE
+ )`,
+ `INSERT OR IGNORE INTO activity_founders(number,telegram_id)
+    SELECT ROW_NUMBER() OVER(ORDER BY created_at,rowid),telegram_id
+    FROM users ORDER BY created_at,rowid LIMIT 1000`,
+ `CREATE TRIGGER IF NOT EXISTS activity_founder_on_signup AFTER INSERT ON users
+   WHEN (SELECT COALESCE(MAX(number),0) FROM activity_founders)<1000
+   BEGIN
+     INSERT OR IGNORE INTO activity_founders(number,telegram_id)
+       SELECT COALESCE(MAX(number),0)+1,NEW.telegram_id FROM activity_founders;
+   END`,
+ "CREATE INDEX IF NOT EXISTS activity_demo_user_tx ON demo_transactions(telegram_id,id)"
+];
+async function activitySchema(db){
+ const schema=await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE (type='table' AND name='activity_founders') OR (type='trigger' AND name='activity_founder_on_signup')").first();
+ return schema.n===2;
+}
+async function ensureActivity(db){
+ try{if(!await activitySchema(db))await db.batch(ACTIVITY_SCHEMA.map(q=>db.prepare(q)));return true}
+ catch{return false}
+}
+async function safeActivityState(db,id,referrals){
+ try{return await activityState(db,id,referrals)}catch{return null}
+}
+const ACTIVITY_INVITES=Object.freeze([{id:"invite_1",count:1,amount:100},{id:"invite_3",count:3,amount:500},{id:"invite_10",count:10,amount:500},{id:"invite_25",count:25,amount:1000}]);
+function activityDay(now=Date.now()){return new Date(now+3*3600000).toISOString().slice(0,10)}
+function activityTx(id,name){return "activity:"+id+":"+name}
+async function activityState(db,id,referrals,now=Date.now()){
+ const day=activityDay(now);
+ const {results}=await db.prepare("SELECT id FROM demo_transactions WHERE telegram_id=? AND id LIKE ?").bind(id,activityTx(id,"%")).all();
+ const claimed=new Set(results.map(r=>r.id));
+ const dailyCount=results.filter(x=>x.id.startsWith(activityTx(id,"daily:"))).length;
+ const founder=await db.prepare("SELECT number FROM activity_founders WHERE telegram_id=?").bind(id).first();
+ const founders=await db.prepare("SELECT COUNT(*) AS n FROM activity_founders").first();
+ return {version:1,day,day_reset_at:new Date(Date.parse(day+"T00:00:00Z")+21*3600000).toISOString(),
+   daily:{amount:100,done:claimed.has(activityTx(id,"daily:"+day)),days:dailyCount},
+   channel:{amount:100,done:claimed.has(activityTx(id,"channel"))},
+   referrals,milestones:ACTIVITY_INVITES.map(m=>({...m,done:claimed.has(activityTx(id,m.id))})),
+   founder_number:founder?.number??null,founders_count:founders.n};
+}
+async function activityMembership(env,id){
+ try{
+   await ensureChannel(env.DB);
+   const s=await channelSettings(env.DB);
+   if(!s?.chat_id)return {ready:false,member:false};
+   const chatId=Number(s.chat_id);
+   if(!Number.isSafeInteger(chatId)||chatId>=0)return {ready:false,member:false};
+   const [chat,result]=await Promise.all([
+     telegram(env,"getChat",{chat_id:chatId}),
+     telegram(env,"getChatMember",{chat_id:chatId,user_id:Number(id)})
+   ]);
+   if(chat?.id!==chatId||chat?.type!=="channel"||typeof chat.username!=="string"||"@"+chat.username.toLowerCase()!==UNITY_CHANNEL||result?.user?.id!==Number(id))return {ready:false,member:false};
+   return {ready:true,member:["member","administrator","creator"].includes(result.status)||(result.status==="restricted"&&result.is_member===true)};
+ }catch{return {ready:false,member:false}}
+}
+async function claimActivity(db,env,id,task){
+ const day=activityDay();
+ const milestone=ACTIVITY_INVITES.find(m=>m.id===task);
+ if(task!=="daily"&&task!=="channel"&&!milestone)return reply({ok:false,error:"invalid_activity"},400);
+ const name=task==="daily"?"daily:"+day:task;
+ const reward=milestone?.amount??100,tx=activityTx(id,name);
+ const existing=()=>db.prepare("SELECT amount FROM demo_transactions WHERE id=? AND telegram_id=?").bind(tx,id).first();
+ const previously=await existing();
+ if(previously)return reply({...await wallet(db,id,env),activity_claim:{added:0,already:true}});
+ if(task==="channel"){
+   const membership=await activityMembership(env,id);
+   if(!membership.ready)return reply({ok:false,error:"activity_channel_unavailable"},503);
+   if(!membership.member)return reply({ok:false,error:"activity_not_member"},409);
+ }
+ if(milestone){
+   const count=await db.prepare("SELECT COUNT(*) AS n FROM referrals WHERE referrer_id=?").bind(id).first();
+   if(count.n<milestone.count)return reply({ok:false,error:"activity_referrals_required"},409);
+ }
+ // Atomic balance and unique ledger entry: retries/concurrent requests cannot earn twice.
+ let added=reward;
+ try{
+   await db.batch([
+     db.prepare("UPDATE users SET demo_balance=CASE WHEN demo_balance<=? THEN demo_balance+? ELSE -1 END WHERE telegram_id=?").bind(MAX_BALANCE-reward,reward,id),
+     db.prepare("INSERT INTO demo_transactions(id,telegram_id,amount) VALUES(?,?,?)").bind(tx,id,reward)
+   ]);
+ }catch(e){
+   if(await existing())added=0;
+   else {
+     const u=await db.prepare("SELECT demo_balance FROM users WHERE telegram_id=?").bind(id).first();
+     if(u?.demo_balance>MAX_BALANCE-reward)return reply({ok:false,error:"demo_limit"},409);
+     throw e;
+   }
+ }
+ return reply({...await wallet(db,id,env),activity_claim:{added,already:added===0}});
+}
+
 export default {
   async scheduled(controller,env,ctx){await channelTick(env,Date.now())},
   async fetch(request, env, ctx) {
@@ -980,7 +1075,7 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "channel-admin-1", channel_admin:true, public_reporting:true, public_organizations:true, bot_commands:true, news_subscriptions:true, personal_alerts:true,
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "activity-1", activity_tasks:true, activity_schema:await activitySchema(env.DB), channel_admin:true, public_reporting:true, public_organizations:true, bot_commands:true, news_subscriptions:true, personal_alerts:true,
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET), admin_configured: Boolean(adminId(env)), support_schema: await supportSchema(env.DB), fundraising: "closed" },
@@ -988,7 +1083,7 @@ export default {
       }
 
       if (request.method !== "POST" ||
-          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname", "/admin/stats", "/admin/bot/status", "/admin/bot/setup", "/admin/news/status", "/admin/news/create", "/admin/news/send", "/admin/news/cancel", "/admin/channel/status", "/admin/channel/create", "/admin/channel/cancel", "/admin/channel/weekly"].includes(path))
+          !["/me", "/activity/claim", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname", "/admin/stats", "/admin/bot/status", "/admin/bot/setup", "/admin/news/status", "/admin/news/create", "/admin/news/send", "/admin/news/cancel", "/admin/channel/status", "/admin/channel/create", "/admin/channel/cancel", "/admin/channel/weekly"].includes(path))
         return reply({ ok: false, error: "not_found" }, 404);
       if (!env.BOT_TOKEN || !env.DB)
         return reply({ ok: false, error: "not_configured" }, 503);
@@ -1021,10 +1116,13 @@ export default {
         if(path==="/admin/news/cancel")return await newsCancel(db,body.campaignId);
         return reply(await adminStats(db));
       }
+      const activityReady=await ensureActivity(db);
+      if(path==="/activity/claim"&&!activityReady)return reply({ok:false,error:"activity_unavailable"},503);
       const signupAt=Math.floor(Date.now()/1000);
       const newReferralCandidate=await register(db, id, account.startParam);
       if(newReferralCandidate)await runAlert(ctx,()=>referralAlert(db,env,id,signupAt));
 
+      if (path === "/activity/claim")return await claimActivity(db,env,id,body.task);
       if (path === "/support/visibility")return await setSupportVisibility(db,id,body.visible);
       if (path === "/profile/nickname")return await setNickname(db,id,body.nickname);
 
