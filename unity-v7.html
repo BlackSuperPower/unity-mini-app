@@ -274,6 +274,110 @@ button,.nav button{transition:background-color 170ms ease,border-color 170ms eas
  .primary:not(:disabled):active,.secondary:not(:disabled):active,.pack:not(:disabled):active,.tile:not(:disabled):active,.nav button:active{transform:none}
 }
 
+/* Community collection, member profile and customization — UNITY 9 */
+:root[data-theme="graphite"]{--bg:#101216;--panel:#1b1f26;--panel2:#282e39;--line:#3a424e;--text:#f4f5f7;--muted:#a9b0ba;--green:#acc8bc;--gold:#e7c68a}
+:root[data-theme="dusk"]{--bg:#1a1021;--panel:#291b33;--panel2:#392749;--line:#523863;--text:#fff4fb;--muted:#c5b2d0;--green:#d5b9ef;--gold:#eac593}
+:root[data-theme="aurora"]{--bg:#091921;--panel:#132a33;--panel2:#1d3c47;--line:#3b5f69;--text:#f2fcff;--muted:#a8c7d0;--green:#a4f0ce;--gold:#f3d9a1}
+:root[data-theme="graphite"] .app{background:radial-gradient(ellipse at 85% 0,#343b46 0,transparent 52%),var(--bg)}
+:root[data-theme="dusk"] .app{background:radial-gradient(ellipse at 85% 0,#542e57 0,transparent 52%),var(--bg)}
+:root[data-theme="aurora"] .app{background:radial-gradient(ellipse at 85% 0,#245d62 0,transparent 52%),var(--bg)}
+:root[data-theme="graphite"] .wallet-card{background:linear-gradient(125deg,#39434e,#232831 60%,#303640);border-color:#515b68}
+:root[data-theme="dusk"] .wallet-card{background:linear-gradient(125deg,#654269,#342441 60%,#472d53);border-color:#755180}
+:root[data-theme="aurora"] .wallet-card{background:linear-gradient(125deg,#27665f,#173b45 60%,#254b50);border-color:#48867d}
+:is(:root[data-theme="graphite"],:root[data-theme="dusk"],:root[data-theme="aurora"]) .nav{background:var(--panel);border-color:var(--line)}
+:is(:root[data-theme="graphite"],:root[data-theme="dusk"],:root[data-theme="aurora"]) :is(.connection,.store-entry,.pack,.ref-stat,.notice,.ref-link,.lang-switch button:not([aria-pressed="true"])){background:var(--panel);border-color:var(--line)}
+:is(:root[data-theme="graphite"],:root[data-theme="dusk"],:root[data-theme="aurora"]) :is(.secondary,.connection button,.ref-refresh,.avatar,.tile){background:var(--panel2);border-color:var(--line);color:var(--text)}
+.avatar{position:relative;overflow:hidden}
+.avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+:root[data-frame="emerald"] .avatar{border:2px solid #82ddb6;box-shadow:0 0 0 2px #82ddb640}
+:root[data-frame="silver"] .avatar{border:2px solid #d2e0f6;box-shadow:0 0 0 2px #7f9abb63}
+:root[data-frame="founder"] .avatar{border:2px solid #f3cf8f;box-shadow:0 0 0 2px #b7894d80,0 0 13px #e6c68a30}
+:root[data-frame="rose"] .avatar{border:2px solid #dcb0ef;box-shadow:0 0 0 2px #b775ca44}
+.profile-card.community-hero{position:relative;display:grid;grid-template-columns:66px minmax(0,1fr);align-items:center;padding:20px 16px;gap:14px;background:linear-gradient(145deg,var(--panel2),var(--panel))}
+.profile-card.community-hero .avatar{width:64px;height:64px;font-size:26px}
+.community-hero .profile-text h3{font-size:21px;line-height:1.2}
+.community-hero .profile-text p{margin:4px 0 0}
+.profile-favorite{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+.profile-favorite[hidden]{display:none}
+.profile-favorite .support-medal{width:40px;height:40px}
+.profile-favorite-copy{min-width:0;display:grid;gap:1px}
+.profile-favorite-copy small{color:var(--muted);font-size:11px}
+.profile-favorite-copy strong{font-size:13px;overflow-wrap:anywhere}
+.profile-meta[hidden]{display:none!important}.profile-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;grid-column:1/-1}
+.profile-meta>div{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--panel);min-width:0;display:grid;gap:4px;align-content:space-between}
+.profile-meta .profile-date{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.profile-meta small{color:var(--muted);font-size:11px;line-height:1.3}
+.profile-meta strong{font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.profile-meta .profile-date strong{font-size:13px}
+.community-links{padding:0;overflow:hidden}
+.community-links .tile{display:flex;width:100%;padding:13px 15px;align-items:center;justify-content:flex-start;gap:11px;margin:0;border:0;border-radius:0;background:transparent;text-align:start;min-height:54px}
+.community-links .tile+.tile{border-top:1px solid var(--line)}
+.community-links .tile .icon:last-child{margin-inline-start:auto;color:var(--muted);width:16px;height:16px}
+.community-links .tile .icon:first-child{color:var(--gold);flex:none}
+.community-links .tile span{flex:1;min-width:0;overflow-wrap:anywhere}
+.theme-grid,.frame-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.look-option{display:grid;grid-template-rows:auto auto 1fr;gap:8px;min-width:0;text-align:start;padding:9px;background:var(--panel);border:1px solid var(--line);border-radius:15px;opacity:1!important;transition:border-color .2s,transform .15s}
+.look-option[aria-pressed="true"]{border:2px solid var(--gold);padding:8px}
+.look-option strong{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+.look-option small{font-size:11px;line-height:1.3;color:var(--muted)}
+.look-option[aria-pressed="true"] small{color:var(--gold)}
+.theme-preview{height:65px;border-radius:10px;padding:9px;background:linear-gradient(145deg,var(--sample-a),var(--sample-b));display:flex;flex-direction:column;justify-content:space-between;border:1px solid #ffffff20}
+.theme-preview:before{content:"";width:32%;height:7px;background:#ffffff65;border-radius:6px}
+.theme-preview:after{content:"";height:21px;width:62%;border-radius:5px;background:#ffffff14;border:1px solid #ffffff35;box-shadow:19px 0 0 -7px #e4c384aa}
+.frame-preview{height:46px;display:grid;place-items:center}
+.frame-sample{display:grid;place-items:center;width:43px;height:43px;border-radius:50%;border:2px solid var(--sample-ring,#849a90);box-shadow:0 0 0 2px color-mix(in srgb,var(--sample-ring,#849a90) 32%,transparent);color:var(--text);background:var(--panel2);font-weight:750}
+.community-form{display:grid;gap:10px}
+.community-form label{font-size:13px;font-weight:650}
+.community-form textarea,.community-form select,.community-select{width:100%;min-width:0;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:11px;padding:12px;font:inherit;font-size:16px}
+.community-form textarea{min-height:145px;resize:vertical;max-height:300px}
+.community-form textarea:focus,.community-form select:focus,.community-select:focus{outline:2px solid var(--gold);outline-offset:1px}
+.community-form .consent-row{display:flex;gap:10px;align-items:flex-start;color:var(--muted);font-weight:400;line-height:1.5}
+.community-form .consent-row input{width:19px;height:19px;flex:none;margin-top:3px;accent-color:var(--gold)}
+.community-form .primary{margin:0}
+.community-form [role="status"]:empty,.community-status:empty{display:none}
+.community-status{font-size:13px;color:var(--muted);margin:7px 0;overflow-wrap:anywhere}
+.timeline-list{padding:4px 15px}
+.timeline-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:12px 0}
+.timeline-row:last-child{border:0}
+.timeline-mark{width:32px;height:32px;border-radius:10px;background:var(--panel2);display:grid;place-items:center;color:var(--gold);font-size:17px;font-weight:800}
+.timeline-copy{min-width:0;display:grid;gap:3px}
+.timeline-copy strong{font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.timeline-copy small{font-size:11px;color:var(--muted)}
+.timeline-amount{font-size:13px;color:var(--green);font-weight:750;white-space:nowrap;unicode-bidi:isolate}
+.timeline-amount.spent{color:var(--muted)}
+#adminFeedbackCard[hidden],#timelineMore[hidden],#feedbackMore[hidden]{display:none!important}
+.feedback-item{padding:12px 0;border-bottom:1px solid var(--line);display:grid;gap:7px;min-width:0}
+.feedback-item:last-child{border:0}
+.feedback-item header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.feedback-item p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
+.feedback-item .feedback-meta{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.feedback-item .secondary{min-height:40px;margin:0}
+.feedback-item[data-unread="true"] header strong{color:var(--gold)}
+/* Original 25 medallions. The number remains a label, not the artwork. */
+.support-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.support-rank-card{grid-column:span 2;min-height:132px;padding:13px 6px 10px;gap:5px;background:linear-gradient(160deg,var(--panel2),var(--panel))}
+.support-grid .support-rank-card:nth-last-child(-n+2){grid-column:span 3}
+.support-rank-card strong{font-size:12px;line-height:1.2}
+.support-rank-card .medal-level{font-size:10px;color:var(--muted)}
+.support-rank-card .medal-status{font-size:10px;color:var(--muted)}
+.support-rank-card.is-earned .medal-status{color:var(--green)}
+.support-medal.art-medal{--medal-size:54px;display:grid;place-items:center;width:var(--medal-size);height:var(--medal-size);position:relative;isolation:isolate;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;color:var(--art-ink,#fff9e8)}
+.support-medal.art-medal:before,.support-medal.art-medal:after{content:"";position:absolute;pointer-events:none;z-index:-1;clip-path:var(--medal-shape);border:0;border-radius:0}
+.support-medal.art-medal:before{inset:0;background:linear-gradient(145deg,var(--art-edge,#f9dfac),var(--art-shadow,#524438) 60%,var(--art-edge,#f9dfac));filter:drop-shadow(0 3px 4px #0005)}
+.support-medal.art-medal:after{inset:3px;background:radial-gradient(ellipse at 22% 12%,#ffffff45,transparent 50%),linear-gradient(145deg,var(--art-light,#a37a4e),var(--art-dark,#44311e));box-shadow:inset 0 0 0 2px #ffffff18}
+.support-medal.art-medal.tier1{--medal-shape:polygon(25% 7%,75% 7%,97% 50%,75% 93%,25% 93%,3% 50%)}
+.support-medal.art-medal.tier2{--medal-shape:polygon(50% 1%,93% 18%,92% 63%,77% 84%,50% 100%,23% 84%,8% 63%,7% 18%)}
+.support-medal.art-medal.tier3{--medal-shape:polygon(50% 0,88% 13%,100% 50%,88% 87%,50% 100%,12% 87%,0 50%,12% 13%)}
+.support-medal.art-medal.tier4{--medal-shape:polygon(50% 0,66% 8%,84% 8%,92% 26%,100% 50%,92% 74%,84% 92%,66% 92%,50% 100%,34% 92%,16% 92%,8% 74%,0 50%,8% 26%,16% 8%,34% 8%)}
+.support-medal.art-medal.tier5{--medal-shape:polygon(50% 0,67% 12%,87% 10%,90% 33%,100% 50%,90% 67%,87% 90%,67% 88%,50% 100%,33% 88%,13% 90%,10% 67%,0 50%,10% 33%,13% 10%,33% 12%)}
+.art-medal .medal-art{width:62%;height:62%;filter:drop-shadow(0 1px 1px #0005);stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.support-medal.personal.art-medal{--medal-size:76px}
+.support-row .support-medal.art-medal{--medal-size:36px}
+.name-badge .support-medal.art-medal,.support-rank-profile .support-medal.art-medal{--medal-size:26px}
+.profile-favorite .support-medal.art-medal{--medal-size:40px}
+@media(max-width:355px){.support-grid{gap:6px}.support-rank-card{padding:10px 4px;min-height:125px}.support-medal.art-medal{--medal-size:47px}.support-rank-card strong{font-size:11px}.theme-grid,.frame-grid{gap:7px}.timeline-row{grid-template-columns:28px minmax(0,1fr) auto;gap:7px}.timeline-mark{width:27px;height:27px}.timeline-amount{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.look-option{transition:none}}
+
 </style>
 </head>
 <body>
@@ -331,7 +435,7 @@ button,.nav button{transition:background-color 170ms ease,border-color 170ms eas
  <button class="tile support-entry" data-go="support"><svg class="icon"><use href="#i-badge"/></svg><span data-t="supportTitle">Support leaders</span><svg class="icon"><use href="#i-arrow"/></svg></button>
  <button type="button" class="tile report-entry" data-go="reports"><svg class="icon"><use href="#i-info"/></svg><span data-t="reportTitle">Public reports</span><svg class="icon"><use href="#i-arrow"/></svg></button>
  </div>
- <div class="footer" data-t="footer">Prototype v8.5 · Test points have no monetary value.</div>
+ <div class="footer" data-t="footer">Prototype v9.0 · Test points have no monetary value.</div>
 </section>
 <section id="wallet" class="screen" hidden>
  <h1 class="page-title" data-t="wallet">Wallet</h1><p class="page-subtitle" data-t="walletLead">Explore UNITY COIN in demo mode.</p>
@@ -357,7 +461,7 @@ button,.nav button{transition:background-color 170ms ease,border-color 170ms eas
   <button class="pack" data-add="1000"><span class="token">U</span><span><strong>1,000 UC</strong><small data-t="freeDemo">Free demo · 0 Stars</small></span><span class="plus">+</span></button>
  </div>
  <div class="notice"><svg class="icon"><use href="#i-info"/></svg><span data-t="walletNotice">Test points are saved in your verified Telegram account. They cannot be purchased, transferred, withdrawn or exchanged.</span></div>
- <div class="section-head"><h2 data-t="activity">Activity</h2></div><div class="card" id="history" aria-live="polite"></div>
+ <div class="section-head"><h2 data-t="activity">Activity</h2><button class="link" data-go="timeline" data-t="timelineTitle">Activity history</button></div><div class="card" id="history" aria-live="polite"></div>
 </section>
 <section id="store" class="screen" hidden>
  <div class="store-head"><div><h1 class="page-title" data-t="store">UNITY Store</h1><p class="page-subtitle" style="margin-bottom:0" data-t="storeLead">Personalize your experience.</p></div><button class="link" data-go="wallet" data-t="backWallet">Wallet</button></div>
@@ -542,11 +646,29 @@ button,.nav button{transition:background-color 170ms ease,border-color 170ms eas
    <p data-t="adminAidNote">Only verified partner receipts count. No funds are currently collected.</p>
   </div>
  </div>
+ <div id="adminFeedbackCard" class="card" hidden>
+  <div class="section-head" style="margin-top:0"><h2 data-t="feedbackInbox">Feedback inbox</h2><button class="link" type="button" id="feedbackInboxLoad" data-t="activityRefresh">Refresh</button></div>
+  <p class="community-status" id="feedbackInboxStatus" role="status"></p>
+  <div id="feedbackInboxRows" aria-live="polite"></div>
+  <button class="secondary" id="feedbackMore" type="button" hidden data-t="loadMore">Load more</button>
+ </div>
  <button class="secondary" type="button" data-go="profile" data-t="profile">Profile</button>
 </section>
 <section id="profile" class="screen" hidden>
  <h1 class="page-title" data-t="profile">Profile</h1><p class="page-subtitle" data-t="profileLead">Personalize your UNITY experience.</p>
- <div class="card profile-card"><div class="avatar" id="profileAvatar">U</div><div class="profile-text"><h3 id="profileName" dir="auto">Guest</h3><p id="profileHandle" dir="auto"></p><span id="goldBadge" class="gold-badge" hidden><svg class="icon" style="width:13px;height:13px"><use href="#i-badge"/></svg><span data-t="itemGold">Gold Supporter</span></span><span id="supportProfileBadge" class="support-rank-profile" hidden></span><span class="activity-founder-tag" id="profileFounder" hidden></span></div></div>
+ <div class="card profile-card community-hero"><div class="avatar" id="profileAvatar">U</div><div class="profile-text"><h3 id="profileName" dir="auto">Guest</h3><p id="profileHandle" dir="auto"></p><span id="goldBadge" class="gold-badge" hidden><svg class="icon" style="width:13px;height:13px"><use href="#i-badge"/></svg><span data-t="itemGold">Gold Supporter</span></span><span id="supportProfileBadge" class="support-rank-profile" hidden></span><span class="activity-founder-tag" id="profileFounder" hidden></span></div><div id="profileFavorite" class="profile-favorite" hidden><span id="favoriteMedal"></span><div class="profile-favorite-copy"><small data-t="favoriteTitle">Favorite badge</small><strong id="favoriteName"></strong></div></div>
+<div class="profile-meta" id="profileMeta" hidden>
+ <div class="profile-date"><small data-t="joinedAt">Member since</small><strong id="profileJoined">—</strong></div>
+ <div><small data-t="earnedBadges">Community badges</small><strong id="profileBadgeCount">—</strong></div>
+ <div><small data-t="activityFriends">Registered friends</small><strong id="profileFriendCount">—</strong></div>
+</div>
+</div>
+ <div class="card community-links">
+  <button class="tile" data-go="appearance" type="button"><svg class="icon"><use href="#i-moon"/></svg><span data-t="appearanceTitle">Appearance</span><svg class="icon"><use href="#i-arrow"/></svg></button>
+  <button class="tile" data-go="timeline" type="button"><svg class="icon"><use href="#i-clock"/></svg><span data-t="timelineTitle">Activity history</span><svg class="icon"><use href="#i-arrow"/></svg></button>
+  <button class="tile" data-go="feedback" type="button"><svg class="icon"><use href="#i-info"/></svg><span data-t="feedbackTitle">Feedback</span><svg class="icon"><use href="#i-arrow"/></svg></button>
+ </div>
+
  <button type="button" class="tile activity-entry" data-go="activity" style="margin-bottom:11px"><svg class="icon" aria-hidden="true"><use href="#i-badge"/></svg><span class="activity-entry-copy"><strong data-t="activityTitle">Tasks and achievements</strong><small data-t="activityEntry">Daily rewards and community milestones</small></span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
  <button class="tile admin-entry" type="button" id="adminEntry" data-go="admin" hidden><svg class="icon"><use href="#i-badge"/></svg><span data-t="adminTitle">Owner dashboard</span><svg class="icon"><use href="#i-arrow"/></svg></button>
  <div class="card account-identity" id="accountIdentity" hidden><div class="account-line"><div><p class="small muted" data-t="accountIdLabel">Your Telegram ID</p><strong id="accountId" dir="ltr">—</strong></div><button type="button" class="link" id="copyAccountId" data-t="accountIdCopy">Copy</button></div><p class="small muted" data-t="accountIdPrivate">Only visible to you, after verified sign-in.</p></div>
@@ -566,7 +688,43 @@ button,.nav button{transition:background-color 170ms ease,border-color 170ms eas
  <div class="card"><h3 data-t="alertTitle">Personal alerts</h3><p data-t="alertProfile">Enable personal alerts in the bot chat.</p><button class="secondary" id="alertsBot" data-t="newsBot" type="button" style="margin-top:12px">Open bot chat</button><p class="small" data-t="alertPrivacy">You can unsubscribe at any time.</p></div>
  <div class="card"><h3 data-t="about">About UNITY</h3><p data-t="aboutDesc">A community app combining digital experiences with a planned humanitarian initiative.</p></div>
  <div class="notice"><svg class="icon"><use href="#i-info"/></svg><span data-t="profileNotice">For this prototype, the server verifies Telegram sign-in and stores your Telegram ID, registration date, demo activity, unlocked items and referral relationships. Payment records and purchased balances will be stored separately when payments launch. Verified humanitarian receipts and a chosen public visibility setting may also be stored; only chosen nicknames or generated aliases and badge levels appear in rankings. Your UNITY nickname is stored on the server; your Telegram name and handle are not stored by UNITY.</span></div>
- <div class="footer" data-t="footer">Prototype v8.5 · Test points have no monetary value.</div>
+ <div class="footer" data-t="footer">Prototype v9.0 · Test points have no monetary value.</div>
+</section>
+<section id="appearance" class="screen" hidden>
+ <h1 class="page-title" data-t="appearanceTitle">Appearance</h1>
+ <p class="page-subtitle" data-t="appearanceLead">Make UNITY yours. Preferences are saved on this device.</p>
+ <div class="section-head"><h2 data-t="themeCollection">Themes</h2></div>
+ <div class="theme-grid" id="themeChoices"></div>
+ <div class="section-head"><h2 data-t="frameCollection">Avatar frames</h2></div>
+ <div class="frame-grid" id="frameChoices"></div>
+ <div class="section-head"><h2 data-t="favoriteTitle">Favorite badge</h2></div>
+ <div class="card community-form"><label for="favoriteSelect" data-t="favoriteLabel">Choose an earned badge</label><select class="community-select" id="favoriteSelect"></select><p class="small muted" data-t="favoriteNote">Only verified earned badges can be selected. Visible on your own profile.</p></div>
+ <button class="secondary" type="button" data-go="store" data-t="store">UNITY Store</button>
+ <button class="secondary" type="button" data-go="profile" data-t="profile" style="margin-top:10px">Profile</button>
+</section>
+<section id="timeline" class="screen" hidden>
+ <div class="section-head"><h1 class="page-title" data-t="timelineTitle">Activity history</h1><button class="link" id="timelineRefresh" type="button" data-t="activityRefresh">Refresh</button></div>
+ <p class="page-subtitle" data-t="timelineLead">Confirmed test UC operations and rewards. Only visible to you.</p>
+ <p class="community-status" id="timelineStatus" role="status"></p>
+ <div class="card timeline-list" id="timelineRows" aria-live="polite"></div>
+ <button class="secondary" id="timelineMore" type="button" hidden data-t="loadMore">Load more</button>
+ <button class="secondary" type="button" data-go="profile" data-t="profile" style="margin-top:10px">Profile</button>
+</section>
+<section id="feedback" class="screen" hidden>
+ <h1 class="page-title" data-t="feedbackTitle">Feedback</h1>
+ <p class="page-subtitle" data-t="feedbackLead">Report a bug or suggest an improvement to UNITY.</p>
+ <form class="card community-form" id="feedbackForm">
+  <label for="feedbackCategory" data-t="feedbackCategory">Category</label>
+  <select id="feedbackCategory"><option value="bug" data-t="feedbackBug">Bug</option><option value="idea" data-t="feedbackIdea">Idea</option><option value="other" data-t="feedbackOther">Other</option></select>
+  <label for="feedbackMessage" data-t="feedbackMessage">Message</label>
+  <textarea id="feedbackMessage" maxlength="1000" minlength="5" required aria-describedby="feedbackPrivacy" placeholder=""></textarea>
+  <p class="small muted" id="feedbackCounter" dir="ltr">0 / 1000</p>
+  <p class="small muted" id="feedbackPrivacy" data-t="feedbackPrivacy">The project owner can read your message and Telegram ID. Do not send passwords, health information or payment details.</p>
+  <label class="consent-row"><input id="feedbackConfirm" type="checkbox" required><span data-t="feedbackConsent">I understand and want to send this message to the UNITY owner.</span></label>
+  <button class="primary" type="submit" id="feedbackSubmit" disabled data-t="feedbackSend">Send feedback</button>
+  <p id="feedbackStatus" class="community-status" role="status"></p>
+ </form>
+ <button class="secondary" type="button" data-go="profile" data-t="profile">Profile</button>
 </section>
 </main>
 </div>
@@ -592,13 +750,13 @@ const dict = {
 en: {
 adminTitle:"Owner dashboard",adminPrivate:"Private owner panel",adminUsers:"Registered accounts",adminNew24:"New · 24h",adminNew7:"New · 7 days",adminActivity:"Accounts with activity · 7 days",adminRefs:"Registered invitations",adminActivityNote:"Activity counts registration, demo credit or demo purchase, not online presence.",adminDemo:"Demo economy",adminDemoIssued:"Issued test UC",adminDemoBalance:"Total test wallet balances",adminDemoCredits:"Test credit operations",adminDemoPurchases:"Demo unlocks",adminDemoSpent:"Test UC spent",adminStars:"Telegram Stars",adminPayments:"Recorded paid orders",adminGross:"Gross recorded Stars",adminPaidCoins:"UC issued for Stars",adminNet:"Net income",adminUnknown:"Not calculated",adminStarsNote:"Gross recorded Stars are not withdrawable funds or net profit. Test UC have no monetary value.",adminAid:"Humanitarian support",adminAidTotal:"Verified amount",adminAidPeople:"Verified supporters",adminAidReceipts:"Verified receipts",adminAidReversed:"Reversed receipts",adminAidNote:"Only verified partner receipts count. No funds are currently collected.",adminUpdated:"Updated",adminLoading:"Loading dashboard…",adminUnavailable:"Dashboard unavailable. Try refreshing.",adminDenied:"Owner access denied.",adminOff:"Disabled",adminOn:"Enabled",adminNotSetup:"Not configured",adminClosed:"Fundraising closed",adminOpen:"Fundraising open",accountIdLabel:"Your Telegram ID",accountIdCopy:"Copy",accountIdPrivate:"Only visible to you, after verified sign-in.",adminItemStats:"Demo unlocks by item",
 nicknameLabel:"Your UNITY nickname",nicknameHint:"3–24 characters: letters, numbers and underscores. Unique regardless of letter case. Use Latin or Cyrillic letters, not both.",nicknamePrivate:"Your nickname is shown publicly only if you join the support ranking.",nicknameSave:"Save nickname",nicknameSaved:"Nickname saved",nicknameTaken:"This nickname is already taken.",nicknameInvalid:"Choose 3–24 characters, using letters, digits and underscores. Official names are reserved.",nicknameFailed:"Nickname not confirmed. Try again.",nicknameGuest:"You can type a nickname. To save, open UNITY from Telegram.",nicknameWaiting:"Saving will be available once the server request finishes.",nicknameReady:"Enter your nickname and tap Save.",nicknameReconnect:"Trying to save will verify your Telegram session again.",nicknameSetup:"The nickname service is unavailable. Try again later.",
-tagline:"One community. One purpose.",demo:"DEMO · NO REAL PAYMENTS",welcome:"Welcome",homeLead:"Your community starts here.",balance:"Demo balance",coinNote:"UNITY COIN · test points",getCoins:"Get test coins",aid:"Aid",invite:"Invite friends",humanity:"UNITY Humanity",details:"Details",palestine:"Support Palestine",humanitarian:"Humanitarian aid",notOpen:"FUNDRAISING NOT OPEN",aidTeaser:"A planned humanitarian initiative. Donations will open only after a verified partner and reporting system are in place.",learnMore:"Learn more",footer:"Prototype v8.5 · Test points have no monetary value.",wallet:"Wallet",walletLead:"Explore UNITY COIN in demo mode.",packages:"Add test coins",freeDemo:"Free demo · 0 Stars",walletNotice:"Test points are saved in your verified Telegram account. They cannot be purchased, transferred, withdrawn or exchanged.",activity:"Demo activity",aidLead:"A planned platform for humanitarian support.",aidDesc:"Our proposed focus is civilian humanitarian needs, including food, health care and essential supplies. No funds are currently accepted.",transparency:"Transparency before launch",transparencyDesc:"The following requirements must be met before donations can be enabled.",verifiedPartner:"Verify an eligible humanitarian partner",separateFunds:"Separate donation and business funds",feeDisclosure:"Disclose fees and the recipient before payment",publishReports:"Provide documented transfer reports",aidNotice:"This is a prototype, not an active charity or fundraising campaign.",friends:"Friends",friendsLead:"Grow the community together.",inviteDesc:"Share your personal link with people who are new to UNITY.",share:"Share on Telegram",copy:"Copy invitation link",refNotice:"Only first-time registrations through your personal link are counted. Existing users and self-invitations do not count. No rewards or commissions are active.",profile:"Profile",profileLead:"Personalize your UNITY experience.",language:"Language",about:"About UNITY",aboutDesc:"A community app combining digital experiences with a planned humanitarian initiative.",profileNotice:"For this prototype, the server verifies Telegram sign-in and stores your Telegram ID, registration date, demo activity, unlocked items and referral relationships. Payment records and purchased balances will be stored separately when payments launch. Verified humanitarian receipts and a chosen public visibility setting may also be stored; only chosen nicknames or generated aliases and badge levels appear in rankings. Your UNITY nickname is stored on the server; your Telegram name and handle are not stored by UNITY.",home:"Home",guest:"Guest",preview:"Browser preview",telegram:"Telegram display profile",empty:"No demo activity yet.",testCredit:"Test coin credit",added:"Demo coins added",copied:"Invitation link copied",copyFail:"Unable to copy. Select the link manually.",limit:"Demo balance limit reached.",
+tagline:"One community. One purpose.",demo:"DEMO · NO REAL PAYMENTS",welcome:"Welcome",homeLead:"Your community starts here.",balance:"Demo balance",coinNote:"UNITY COIN · test points",getCoins:"Get test coins",aid:"Aid",invite:"Invite friends",humanity:"UNITY Humanity",details:"Details",palestine:"Support Palestine",humanitarian:"Humanitarian aid",notOpen:"FUNDRAISING NOT OPEN",aidTeaser:"A planned humanitarian initiative. Donations will open only after a verified partner and reporting system are in place.",learnMore:"Learn more",footer:"Prototype v9.0 · Test points have no monetary value.",wallet:"Wallet",walletLead:"Explore UNITY COIN in demo mode.",packages:"Add test coins",freeDemo:"Free demo · 0 Stars",walletNotice:"Test points are saved in your verified Telegram account. They cannot be purchased, transferred, withdrawn or exchanged.",activity:"Demo activity",aidLead:"A planned platform for humanitarian support.",aidDesc:"Our proposed focus is civilian humanitarian needs, including food, health care and essential supplies. No funds are currently accepted.",transparency:"Transparency before launch",transparencyDesc:"The following requirements must be met before donations can be enabled.",verifiedPartner:"Verify an eligible humanitarian partner",separateFunds:"Separate donation and business funds",feeDisclosure:"Disclose fees and the recipient before payment",publishReports:"Provide documented transfer reports",aidNotice:"This is a prototype, not an active charity or fundraising campaign.",friends:"Friends",friendsLead:"Grow the community together.",inviteDesc:"Share your personal link with people who are new to UNITY.",share:"Share on Telegram",copy:"Copy invitation link",refNotice:"Only first-time registrations through your personal link are counted. Existing users and self-invitations do not count. No rewards or commissions are active.",profile:"Profile",profileLead:"Personalize your UNITY experience.",language:"Language",about:"About UNITY",aboutDesc:"A community app combining digital experiences with a planned humanitarian initiative.",profileNotice:"For this prototype, the server verifies Telegram sign-in and stores your Telegram ID, registration date, demo activity, unlocked items and referral relationships. Payment records and purchased balances will be stored separately when payments launch. Verified humanitarian receipts and a chosen public visibility setting may also be stored; only chosen nicknames or generated aliases and badge levels appear in rankings. Your UNITY nickname is stored on the server; your Telegram name and handle are not stored by UNITY.",home:"Home",guest:"Guest",preview:"Browser preview",telegram:"Telegram display profile",empty:"No demo activity yet.",testCredit:"Test coin credit",added:"Demo coins added",copied:"Invitation link copied",copyFail:"Unable to copy. Select the link manually.",limit:"Demo balance limit reached.",
 connecting:"Connecting to UNITY…",connected:"Account verified · server connected",browserGuest:"Open in Telegram to use your wallet",offline:"Could not connect to the server",expired:"Session expired or invalid. Close and reopen in Telegram.",pending:"Demo operation awaiting confirmation",retry:"Retry",openTelegram:"Open Telegram",retryCredit:"Retry operation",historyUnavailable:"Sign in to view your account activity.",creditFailed:"Operation not confirmed. Retry to check it safely.",creditRejected:"The demo operation was rejected.",loading:"Loading…",serverError:"Connection failed. Please try again.",refCountLabel:"Registered referrals",refreshCount:"Refresh count",yourInvite:"Your invitation link",refMissing:"Invitation link unavailable. Try refreshing your account.",refSignIn:"Sign in to view your link.",refShareText:"Join me on UNITY!",store:"UNITY Store",storeLead:"Personalize your experience.",backWallet:"Wallet",goldDesc:"A gold profile badge and avatar ring.",midnightDesc:"A deep navy nighttime appearance.",oceanDesc:"An immersive blue and cyan theme.",shopNotice:"Demo purchases only. Test points have no monetary value. Unlocks are saved to your account; the selected appearance is stored on this device.",defaultTheme:"Restore default theme",buyItem:"Unlock",applyItem:"Apply",activeItem:"Applied",removeBadge:"Remove badge",addBadge:"Wear badge",needCoins:"Not enough UC",shopSignIn:"Sign in to unlock",shopUnavailable:"Not available yet",purchased:"Item unlocked",applied:"Appearance updated",purchaseFailed:"Purchase not confirmed. Reconnect to check your wallet before retrying.",purchaseRejected:"Purchase declined.",purchaseLabel:"Unlocked",paidWallet:"Purchased coins",starsLocked:"PAYMENTS OFF",paidNote:"Separate balance for digital goods. No withdrawal or transfer.",refreshPaid:"Refresh balance",starsTitle:"Telegram Stars",starsNote:"Preview prices. Purchases are not available yet.",starsMissing:"Sign in or refresh to view preview packages.",supportTitle:"Support leaders",supportLead:"Recognizing verified humanitarian contributions.",supportNoLevel:"No badge yet",supportVerifiedTotal:"Verified support",supportPrivacy:"Public recognition is optional",supportPrivacyText:"Only your chosen nickname (or an automatically generated alias) and badge level are shown in the ranking; exact individual amounts and Telegram identities remain private.",supportJoin:"Join ranking",supportLeave:"Hide my profile",supportAlias:"Your public alias",supportPrivate:"Your rank is private.",supportTop:"Top supporters",supportRanks:"25 badge levels",supportRules:"Proposed thresholds in USD equivalent of verified humanitarian receipts. Test coins, Stars purchases and unconfirmed donations do not count. Giving any amount is voluntary.",supportClosed:"Fundraising has not opened. No support receipts have been verified.",supportEmpty:"No public verified supporters yet.",supportSignIn:"Open in Telegram to view your support profile.",supportSetup:"Support records are not configured yet.",supportNext:"Next badge",supportLevel:"Level",supportUpdated:"Privacy preference saved",supportFailed:"Could not save preference",itemGold:"Gold Supporter",itemMidnight:"Midnight",itemOcean:"Ocean",navigation:"Navigation",flagLabel:"Palestine",nicknamePlaceholder:"your_nickname",idCopied:"Telegram ID copied",idCopyFail:"Could not copy. Select your ID and copy it manually.",supportGroups:["Bronze","Emerald","Silver","Gold","Diamond"],botTitle:"Telegram bot",botDescription:"Enable private welcome and help commands in English, Russian and Arabic. The bot uses your existing server settings. Real payments remain disabled.",botActivate:"Connect bot commands",botCheck:"Check connection",botNotChecked:"Connection not checked",botWorking:"Contacting Telegram…",botConfigured:"Webhook connected. Send /start in the bot chat to test it.",botActivated:"Commands installed. Send /start in the bot chat to test them.",botMissing:"Webhook not connected",botSecret:"Webhook secret needs to be configured correctly on the server.",botConflict:"Another webhook is configured. It has not been changed.",botError:"Could not confirm setup. Check the connection and try again.",newsTitle:"UNITY news",newsProfile:"Subscribe to news voluntarily in the bot chat with /subscribe. Use /unsubscribe to stop at any time.",newsBot:"Open bot chat",newsAdmin:"News broadcasts",newsDesc:"Send plain-text news only to subscribed users. Choose an audience, prepare a campaign, then send in batches of up to 5. No paid broadcasts.",newsRefresh:"Refresh subscribers and campaign",newsAll:"All languages",newsAudience:"Audience",newsText:"Message (up to 1,000 characters)",newsPlaceholder:"Write a community announcement…",newsPrepare:"Prepare campaign (no sending yet)",newsCheck:"I have reviewed this text and selected audience.",newsSend:"Send next batch",newsCancel:"Cancel unsent messages",newsSubscribers:"Subscribed users",newsNotLoaded:"Refresh to load subscription statistics.",newsBusy:"Working…",newsPrepared:"Campaign prepared. Send the first batch when ready.",newsSent:"Batch processed.",newsCanceled:"Unsent messages canceled.",newsError:"Could not confirm the action. Refresh status before retrying.",newsConflict:"A campaign is already active. Refresh its status.",newsEmpty:"No campaign yet.",newsQueued:"Queued",newsSending:"Sending",newsDelivered:"Accepted by Telegram",newsFailed:"Failed",newsSkipped:"Skipped",newsUnknown:"Unknown (not retried)",newsTotal:"Recipients in campaign",newsStateActive:"Campaign active",newsStateComplete:"Campaign complete",newsNotice:"Subscription is checked before each send; an in-flight message may still arrive after unsubscribing. Unknown outcomes are not resent automatically. Telegram acceptance is not proof of reading.",newsPrivacy:"The bot stores your Telegram ID, language and subscription preference for news delivery. You can unsubscribe at any time.",alertTitle:"Personal alerts",alertProfile:"Receive notifications about new registered referrals and higher verified humanitarian support badges. Badges are checked when the app refreshes your account. Enable with /alerts_on or disable with /alerts_off in the bot chat. Independent of news subscriptions.",alertPrivacy:"The bot stores your Telegram ID, language, alert preference and delivery status. Alerts are best-effort and may be limited during bursts.",alertCount:"Personal alert subscribers"
 },
 ru: {
 adminTitle:"Админ-панель",adminPrivate:"Закрытая панель владельца",adminUsers:"Всего зарегистрировано",adminNew24:"Новые за 24 часа",adminNew7:"Новые за 7 дней",adminActivity:"С активностью за 7 дней",adminRefs:"Регистрации по приглашениям",adminActivityNote:"Активность — регистрация, получение тестовых UC или покупка демо-предмета, а не онлайн-посещения.",adminDemo:"Демо-экономика",adminDemoIssued:"Начислено тестовых UC",adminDemoBalance:"Баланс всех демо-кошельков",adminDemoCredits:"Тестовых начислений",adminDemoPurchases:"Демо-покупок",adminDemoSpent:"Потрачено тестовых UC",adminStars:"Telegram Stars",adminPayments:"Учтённые оплаченные заказы",adminGross:"Получено Stars до вычетов",adminPaidCoins:"UC начислено за Stars",adminNet:"Чистый доход",adminUnknown:"Не рассчитан",adminStarsNote:"Учтённые Stars — не сумма к выводу и не чистая прибыль. Тестовые UC не имеют денежной стоимости.",adminAid:"Гуманитарная помощь",adminAidTotal:"Подтверждённая сумма",adminAidPeople:"Подтверждённых участников",adminAidReceipts:"Подтверждённых взносов",adminAidReversed:"Отменённых взносов",adminAidNote:"Учитываются только подтверждённые квитанции партнёра. Сейчас сбор средств закрыт.",adminUpdated:"Обновлено",adminLoading:"Загрузка статистики…",adminUnavailable:"Не удалось загрузить статистику. Попробуй обновить.",adminDenied:"Доступ владельца не подтверждён.",adminOff:"Платежи отключены",adminOn:"Платежи включены",adminNotSetup:"Не настроено",adminClosed:"Сбор закрыт",adminOpen:"Сбор открыт",accountIdLabel:"Твой Telegram ID",accountIdCopy:"Копировать",accountIdPrivate:"Виден только тебе после подтверждённого входа.",adminItemStats:"Демо-покупки по предметам",
 nicknameLabel:"Твой ник UNITY",nicknameHint:"3–24 символа: буквы, цифры и _ . Латиница или кириллица, без смешивания. Регистр букв сохраняется; одинаковые ники с разным регистром запрещены.",nicknamePrivate:"Другие увидят твой ник только при включении участия в рейтинге поддержки.",nicknameSave:"Сохранить ник",nicknameSaved:"Ник сохранён",nicknameTaken:"Этот ник уже занят.",nicknameInvalid:"Нужно 3–24 символа: буквы, цифры и _. Официальные имена зарезервированы.",nicknameFailed:"Не удалось подтвердить сохранение. Попробуй ещё раз.",nicknameGuest:"Ник можно набрать, но для сохранения открой UNITY из Telegram.",nicknameWaiting:"Дождись завершения запроса к серверу.",nicknameReady:"Введи ник и нажми «Сохранить ник».",nicknameReconnect:"При сохранении проверим твою сессию Telegram заново.",nicknameSetup:"Сервис ников временно недоступен. Попробуй позже.",
-tagline:"Одно сообщество. Одна цель.",demo:"ДЕМО · БЕЗ РЕАЛЬНЫХ ПЛАТЕЖЕЙ",welcome:"Привет",homeLead:"Твоё сообщество начинается здесь.",balance:"Демо-баланс",coinNote:"UNITY COIN · тестовые баллы",getCoins:"Получить тестовые коины",aid:"Помощь",invite:"Пригласить друзей",humanity:"UNITY Humanity",details:"Подробнее",palestine:"Помощь Палестине",humanitarian:"Гуманитарная помощь",notOpen:"СБОР ЕЩЁ НЕ ОТКРЫТ",aidTeaser:"Планируемая гуманитарная инициатива. Сбор откроется только после проверки партнёра и создания системы отчётности.",learnMore:"Узнать подробнее",footer:"Прототип v8.5 · Тестовые баллы не имеют денежной стоимости.",wallet:"Кошелёк",walletLead:"Попробуй UNITY COIN в демонстрационном режиме.",packages:"Добавить тестовые коины",freeDemo:"Бесплатное демо · 0 Stars",walletNotice:"Тестовые баллы хранятся в подтверждённом аккаунте Telegram. Их нельзя покупать, переводить, выводить или обменивать.",activity:"История тестовых операций",aidLead:"Планируемая платформа гуманитарной поддержки.",aidDesc:"Планируем помогать мирным жителям с продовольствием, медицинской помощью и предметами первой необходимости. Средства пока не принимаются.",transparency:"Прозрачность перед запуском",transparencyDesc:"Для открытия сбора необходимо выполнить следующие условия.",verifiedPartner:"Проверить подходящего гуманитарного партнёра",separateFunds:"Разделить коммерческие и благотворительные средства",feeDisclosure:"Раскрывать комиссию и получателя до оплаты",publishReports:"Публиковать документальные отчёты о переводах",aidNotice:"Это прототип, а не действующий благотворительный фонд или сбор.",friends:"Друзья",friendsLead:"Развиваем сообщество вместе.",inviteDesc:"Приглашай тех, кто ещё не зарегистрирован в UNITY.",share:"Поделиться в Telegram",copy:"Копировать приглашение",refNotice:"Учитываются только новые регистрации по твоей персональной ссылке. Существующие аккаунты и самоприглашения не засчитываются. Вознаграждения и комиссии пока отключены.",profile:"Профиль",profileLead:"Настрой UNITY под себя.",language:"Язык",about:"О UNITY",aboutDesc:"Приложение сообщества, объединяющее цифровые возможности и планируемую гуманитарную инициативу.",profileNotice:"Сервер проверяет вход через Telegram и хранит Telegram ID, дату регистрации, тестовые операции, приобретённые предметы и связи приглашений. После запуска платежей записи об оплате и купленный баланс будут храниться отдельно. Для рейтинга хранятся подтверждённые гуманитарные взносы и настройка публичной видимости; отображаются только выбранные ники или случайные псевдонимы и уровни значков. Ник UNITY хранится на сервере; имя и username Telegram не сохраняются в UNITY.",home:"Главная",guest:"Гость",preview:"Просмотр в браузере",telegram:"Профиль Telegram (отображение)",empty:"Тестовых операций пока нет.",testCredit:"Тестовое начисление",added:"Тестовые коины добавлены",copied:"Пригласительная ссылка скопирована",copyFail:"Не удалось скопировать. Выдели ссылку вручную.",limit:"Достигнут лимит демо-баланса.",
+tagline:"Одно сообщество. Одна цель.",demo:"ДЕМО · БЕЗ РЕАЛЬНЫХ ПЛАТЕЖЕЙ",welcome:"Привет",homeLead:"Твоё сообщество начинается здесь.",balance:"Демо-баланс",coinNote:"UNITY COIN · тестовые баллы",getCoins:"Получить тестовые коины",aid:"Помощь",invite:"Пригласить друзей",humanity:"UNITY Humanity",details:"Подробнее",palestine:"Помощь Палестине",humanitarian:"Гуманитарная помощь",notOpen:"СБОР ЕЩЁ НЕ ОТКРЫТ",aidTeaser:"Планируемая гуманитарная инициатива. Сбор откроется только после проверки партнёра и создания системы отчётности.",learnMore:"Узнать подробнее",footer:"Прототип v9.0 · Тестовые баллы не имеют денежной стоимости.",wallet:"Кошелёк",walletLead:"Попробуй UNITY COIN в демонстрационном режиме.",packages:"Добавить тестовые коины",freeDemo:"Бесплатное демо · 0 Stars",walletNotice:"Тестовые баллы хранятся в подтверждённом аккаунте Telegram. Их нельзя покупать, переводить, выводить или обменивать.",activity:"История тестовых операций",aidLead:"Планируемая платформа гуманитарной поддержки.",aidDesc:"Планируем помогать мирным жителям с продовольствием, медицинской помощью и предметами первой необходимости. Средства пока не принимаются.",transparency:"Прозрачность перед запуском",transparencyDesc:"Для открытия сбора необходимо выполнить следующие условия.",verifiedPartner:"Проверить подходящего гуманитарного партнёра",separateFunds:"Разделить коммерческие и благотворительные средства",feeDisclosure:"Раскрывать комиссию и получателя до оплаты",publishReports:"Публиковать документальные отчёты о переводах",aidNotice:"Это прототип, а не действующий благотворительный фонд или сбор.",friends:"Друзья",friendsLead:"Развиваем сообщество вместе.",inviteDesc:"Приглашай тех, кто ещё не зарегистрирован в UNITY.",share:"Поделиться в Telegram",copy:"Копировать приглашение",refNotice:"Учитываются только новые регистрации по твоей персональной ссылке. Существующие аккаунты и самоприглашения не засчитываются. Вознаграждения и комиссии пока отключены.",profile:"Профиль",profileLead:"Настрой UNITY под себя.",language:"Язык",about:"О UNITY",aboutDesc:"Приложение сообщества, объединяющее цифровые возможности и планируемую гуманитарную инициативу.",profileNotice:"Сервер проверяет вход через Telegram и хранит Telegram ID, дату регистрации, тестовые операции, приобретённые предметы и связи приглашений. После запуска платежей записи об оплате и купленный баланс будут храниться отдельно. Для рейтинга хранятся подтверждённые гуманитарные взносы и настройка публичной видимости; отображаются только выбранные ники или случайные псевдонимы и уровни значков. Ник UNITY хранится на сервере; имя и username Telegram не сохраняются в UNITY.",home:"Главная",guest:"Гость",preview:"Просмотр в браузере",telegram:"Профиль Telegram (отображение)",empty:"Тестовых операций пока нет.",testCredit:"Тестовое начисление",added:"Тестовые коины добавлены",copied:"Пригласительная ссылка скопирована",copyFail:"Не удалось скопировать. Выдели ссылку вручную.",limit:"Достигнут лимит демо-баланса.",
 connecting:"Подключение к UNITY…",connected:"Аккаунт подтверждён · сервер подключён",browserGuest:"Открой в Telegram для доступа к кошельку",offline:"Не удалось подключиться к серверу",expired:"Сессия истекла или недействительна. Закрой и снова открой приложение в Telegram.",pending:"Тестовая операция ожидает подтверждения",retry:"Повторить",openTelegram:"Открыть Telegram",retryCredit:"Проверить операцию",historyUnavailable:"Войди, чтобы увидеть историю аккаунта.",creditFailed:"Операция не подтверждена. Повтори её безопасную проверку.",creditRejected:"Тестовая операция отклонена.",loading:"Загрузка…",serverError:"Ошибка подключения. Попробуй ещё раз.",refCountLabel:"Приглашено пользователей",refreshCount:"Обновить счётчик",yourInvite:"Твоя пригласительная ссылка",refMissing:"Ссылка пока недоступна. Обнови данные аккаунта.",refSignIn:"Войди, чтобы увидеть свою ссылку.",refShareText:"Присоединяйся ко мне в UNITY!",store:"UNITY Store",storeLead:"Настрой своё оформление.",backWallet:"Кошелёк",goldDesc:"Золотой значок профиля и рамка аватара.",midnightDesc:"Глубокое тёмно-синее оформление.",oceanDesc:"Сине-бирюзовая тема приложения.",shopNotice:"Только тестовые покупки. Баллы не имеют денежной стоимости. Предметы хранятся в аккаунте, выбранное оформление — на устройстве.",defaultTheme:"Вернуть стандартную тему",buyItem:"Купить",applyItem:"Применить",activeItem:"Активна",removeBadge:"Снять значок",addBadge:"Надеть значок",needCoins:"Недостаточно UC",shopSignIn:"Войди для покупки",shopUnavailable:"Пока недоступно",purchased:"Предмет разблокирован",applied:"Оформление обновлено",purchaseFailed:"Покупка не подтверждена. Переподключись и проверь баланс перед повтором.",purchaseRejected:"Покупка отклонена.",purchaseLabel:"Покупка",paidWallet:"Купленные коины",starsLocked:"ПЛАТЕЖИ ОТКЛЮЧЕНЫ",paidNote:"Отдельный баланс для цифровых товаров. Без вывода и переводов.",refreshPaid:"Обновить баланс",starsTitle:"Telegram Stars",starsNote:"Предварительные цены. Покупки пока недоступны.",starsMissing:"Войди или обнови данные, чтобы увидеть предварительные пакеты.",supportTitle:"Лидеры поддержки",supportLead:"Признание подтверждённых гуманитарных взносов.",supportNoLevel:"Пока без значка",supportVerifiedTotal:"Подтверждённая помощь",supportPrivacy:"Участие в рейтинге добровольное",supportPrivacyText:"В рейтинге видны только выбранный ник (или автоматически созданный псевдоним) и уровень значка. Точные личные суммы и данные Telegram не раскрываются.",supportJoin:"Участвовать в рейтинге",supportLeave:"Скрыть мой профиль",supportAlias:"Твой публичный псевдоним",supportPrivate:"Твой уровень остаётся личным.",supportTop:"Лидеры поддержки",supportRanks:"25 уровней значков",supportRules:"Предварительная шкала в долларах США по подтверждённым гуманитарным взносам. Тестовые коины, покупки за Stars и неподтверждённые переводы не учитываются. Любая помощь добровольна.",supportClosed:"Сбор ещё не открыт. Подтверждённых гуманитарных взносов пока нет.",supportEmpty:"Публичных подтверждённых участников пока нет.",supportSignIn:"Открой в Telegram, чтобы увидеть свой уровень.",supportSetup:"Учёт помощи ещё не настроен.",supportNext:"Следующий значок",supportLevel:"Уровень",supportUpdated:"Настройка видимости сохранена",supportFailed:"Не удалось сохранить настройку",itemGold:"Золотой значок",itemMidnight:"Полночь",itemOcean:"Океан",navigation:"Навигация",flagLabel:"Палестина",nicknamePlaceholder:"твой_ник",idCopied:"Telegram ID скопирован",idCopyFail:"Не удалось скопировать. Выдели ID и скопируй вручную.",supportGroups:["Бронза","Изумруд","Серебро","Золото","Бриллиант"],botTitle:"Telegram-бот",botDescription:"Подключи команды приветствия и помощи на русском, английском и арабском. Бот использует существующие настройки сервера. Реальные платежи останутся отключёнными.",botActivate:"Подключить команды бота",botCheck:"Проверить подключение",botNotChecked:"Подключение ещё не проверено",botWorking:"Подключение к Telegram…",botConfigured:"Webhook подключён. Отправь /start боту для проверки.",botActivated:"Команды установлены. Отправь /start боту для проверки.",botMissing:"Webhook не подключён",botSecret:"Нужно правильно настроить секрет webhook на сервере.",botConflict:"Настроен другой webhook. Мы его не изменили.",botError:"Не удалось подтвердить настройку. Проверь подключение и повтори попытку.",newsTitle:"Новости UNITY",newsProfile:"Добровольная подписка на новости в чате с ботом: /subscribe. Чтобы отписаться в любое время — /unsubscribe.",newsBot:"Открыть чат с ботом",newsAdmin:"Рассылки новостей",newsDesc:"Отправляй текстовые новости только подписавшимся пользователям. Выбери аудиторию, подготовь рассылку и отправляй партиями до 5 человек. Без платных рассылок.",newsRefresh:"Обновить подписчиков и рассылку",newsAll:"Все языки",newsAudience:"Аудитория",newsText:"Сообщение (до 1000 символов)",newsPlaceholder:"Напиши новость сообщества…",newsPrepare:"Подготовить рассылку (без отправки)",newsCheck:"Я проверил текст и выбранную аудиторию.",newsSend:"Отправить следующую партию",newsCancel:"Отменить неотправленные сообщения",newsSubscribers:"Подписчики",newsNotLoaded:"Обнови данные, чтобы увидеть статистику.",newsBusy:"Выполняется…",newsPrepared:"Рассылка подготовлена. Можно отправить первую партию.",newsSent:"Партия обработана.",newsCanceled:"Неотправленные сообщения отменены.",newsError:"Не удалось подтвердить действие. Обнови статус перед повтором.",newsConflict:"Есть активная рассылка. Обнови её статус.",newsEmpty:"Рассылок ещё нет.",newsQueued:"В очереди",newsSending:"Отправляются",newsDelivered:"Принято Telegram",newsFailed:"Ошибки",newsSkipped:"Пропущено",newsUnknown:"Не подтверждено (без повтора)",newsTotal:"Получателей в рассылке",newsStateActive:"Рассылка активна",newsStateComplete:"Рассылка завершена",newsNotice:"Перед отправкой проверяется подписка; сообщение, уже находящееся в процессе отправки, может прийти после отписки. Неподтверждённые операции не повторяются автоматически. Принятие Telegram не означает прочтение.",newsPrivacy:"Для рассылок бот хранит Telegram ID, язык и настройку подписки. Отписаться можно в любое время.",alertTitle:"Личные уведомления",alertProfile:"Получай уведомления о новых регистрациях по твоей ссылке и повышении подтверждённого уровня гуманитарной поддержки. Уровень проверяется при обновлении аккаунта в приложении. Включить в чате с ботом — /alerts_on, отключить — /alerts_off. Независимо от подписки на новости.",alertPrivacy:"Для уведомлений бот хранит Telegram ID, язык, настройку подписки и статус отправки. При большом числе событий доставка может быть ограничена.",alertCount:"Подписчики личных уведомлений"
 },
 ar: {
@@ -671,7 +829,7 @@ ar: {
  "notOpen": "لم يبدأ جمع التبرعات بعد",
  "aidTeaser": "مبادرة إنسانية مخطط لها. لن يبدأ جمع التبرعات إلا بعد التحقق من شريك مناسب وإنشاء نظام للتقارير.",
  "learnMore": "اعرف المزيد",
- "footer": "نسخة تجريبية v8.5 · النقاط بلا قيمة مالية.",
+ "footer": "نسخة تجريبية v9.0 · النقاط بلا قيمة مالية.",
  "wallet": "المحفظة",
  "walletLead": "جرب UNITY COIN في الوضع التجريبي.",
  "packages": "إضافة عملات تجريبية",
@@ -863,6 +1021,10 @@ Object.assign(dict.ar,{"activityTitle": "المهام والإنجازات", "ac
 Object.assign(dict.en,{activityInviteLink:"My link"});
 Object.assign(dict.ru,{activityInviteLink:"Моя ссылка"});
 Object.assign(dict.ar,{activityInviteLink:"رابطي"});
+Object.assign(dict.en,{"appearanceTitle":"Appearance","appearanceLead":"Make UNITY yours. Preferences are saved on this device.","themeCollection":"Themes","frameCollection":"Avatar frames","favoriteTitle":"Favorite badge","favoriteLabel":"Choose an earned badge","favoriteNote":"Only earned badges can be selected. Visible on your own profile.","favoriteNone":"No favorite badge","joinedAt":"Member since","earnedBadges":"Community badges","themeDefault":"UNITY Green","themeGraphite":"Graphite","themeDusk":"Dusk","themeAurora":"Aurora","frameAuto":"Classic","frameEmerald":"Emerald","frameSilver":"Silver","frameFounder":"Founder","frameRose":"Amethyst","lookActive":"Selected","lookAvailable":"Available","lookStore":"Unlock in Store","lookDaily1":"Claim your first daily reward","lookDaily7":"Claim rewards on 7 days","lookFriend3":"Invite 3 registered friends","lookFounder":"First 1,000 participants","lookSignIn":"Available in Telegram","medalPreview":"Preview","medalEarned":"Earned","medalLocked":"Locked","timelineTitle":"Activity history","timelineLead":"Confirmed test UC operations and rewards. Only visible to you.","loadMore":"Load more","timelineError":"Could not load history. Try refreshing.","timelineDaily":"Daily reward","timelineChannel":"Channel reward","timelineInvite":"Friend milestone","feedbackTitle":"Feedback","feedbackLead":"Report a bug or suggest an improvement to UNITY.","feedbackCategory":"Category","feedbackBug":"Bug","feedbackIdea":"Idea","feedbackOther":"Other","feedbackMessage":"Message","feedbackPrivacy":"The project owner can read your message and Telegram ID. Do not send passwords, health information or payment details.","feedbackConsent":"I understand and want to send this message to the UNITY owner.","feedbackSend":"Send feedback","feedbackSent":"Message received by UNITY. Thank you!","feedbackLimit":"Up to 3 messages per 24 hours. Please try later.","feedbackRetry":"Not confirmed. Your draft is retained; try again.","feedbackSignIn":"Open in Telegram to send feedback.","feedbackInbox":"Feedback inbox","feedbackInboxHint":"Select Refresh to load private messages.","feedbackInboxError":"Could not load messages. Try again.","feedbackUnread":"Unread","feedbackRead":"Read","feedbackMark":"Mark as read","feedbackEmpty":"No messages yet.","medalNames":["Seed","Sprout","Leaf","Olive","Bloom","Heart","Care","Dove","Shelter","Together","Compass","Lantern","Bridge","Anchor","Sunrise","Shield","Star","Flame","Summit","Laurel","Crystal","Wings","Constellation","Radiance","Unity"]});
+Object.assign(dict.ru,{"appearanceTitle":"Оформление","appearanceLead":"Настрой UNITY под себя. Оформление сохраняется на этом устройстве.","themeCollection":"Темы оформления","frameCollection":"Рамки аватара","favoriteTitle":"Любимый значок","favoriteLabel":"Выбери полученный значок","favoriteNote":"Можно выбрать только полученный значок. Он виден в твоём профиле на этом устройстве.","favoriteNone":"Без любимого значка","joinedAt":"Дата регистрации","earnedBadges":"Значки сообщества","themeDefault":"UNITY Green","themeGraphite":"Графит","themeDusk":"Сумерки","themeAurora":"Северное сияние","frameAuto":"Классическая","frameEmerald":"Изумрудная","frameSilver":"Серебряная","frameFounder":"Первопроходец","frameRose":"Аметистовая","lookActive":"Выбрано","lookAvailable":"Доступно","lookStore":"Открывается в магазине","lookDaily1":"Получить первую ежедневную награду","lookDaily7":"Получить награды за 7 дней","lookFriend3":"Пригласить 3 новых друзей","lookFounder":"Первые 1000 участников","lookSignIn":"Доступно в Telegram","medalPreview":"Макет","medalEarned":"Получен","medalLocked":"Не открыт","timelineTitle":"История активности","timelineLead":"Подтверждённые операции и награды с тестовыми UC. Видны только тебе.","loadMore":"Загрузить ещё","timelineError":"Не удалось загрузить историю. Попробуй обновить.","timelineDaily":"Ежедневная награда","timelineChannel":"Награда за подписку","timelineInvite":"Награда за друзей","feedbackTitle":"Обратная связь","feedbackLead":"Сообщи об ошибке или предложи улучшение UNITY.","feedbackCategory":"Категория","feedbackBug":"Ошибка","feedbackIdea":"Предложение","feedbackOther":"Другое","feedbackMessage":"Сообщение","feedbackPrivacy":"Сообщение и Telegram ID доступны владельцу проекта. Не отправляй пароли, медицинские данные или платёжные реквизиты.","feedbackConsent":"Я понимаю и хочу отправить сообщение владельцу UNITY.","feedbackSend":"Отправить сообщение","feedbackSent":"Сообщение принято UNITY. Спасибо!","feedbackLimit":"До 3 обращений за 24 часа. Попробуй позже.","feedbackRetry":"Отправка не подтверждена. Текст сохранён в форме; попробуй ещё раз.","feedbackSignIn":"Открой приложение в Telegram, чтобы отправить обращение.","feedbackInbox":"Обращения пользователей","feedbackInboxHint":"Нажми «Обновить», чтобы загрузить обращения.","feedbackInboxError":"Не удалось загрузить обращения. Попробуй ещё раз.","feedbackUnread":"Непрочитанные","feedbackRead":"Прочитано","feedbackMark":"Отметить прочитанным","feedbackEmpty":"Пока нет обращений.","medalNames":["Семя","Росток","Лист","Олива","Цветение","Сердце","Забота","Голубь","Кров","Вместе","Компас","Фонарь","Мост","Якорь","Рассвет","Щит","Звезда","Огонь","Вершина","Лавр","Кристалл","Крылья","Созвездие","Сияние","Единство"]});
+Object.assign(dict.ar,{"appearanceTitle":"المظهر","appearanceLead":"خصّص UNITY. تُحفظ خيارات المظهر على هذا الجهاز.","themeCollection":"السمات","frameCollection":"إطارات الصورة","favoriteTitle":"الشارة المفضلة","favoriteLabel":"اختر شارة مكتسبة","favoriteNote":"يمكن اختيار الشارات المكتسبة فقط. تظهر في ملفك على هذا الجهاز.","favoriteNone":"بلا شارة مفضلة","joinedAt":"تاريخ التسجيل","earnedBadges":"شارات المجتمع","themeDefault":"أخضر UNITY","themeGraphite":"غرافيت","themeDusk":"الشفق","themeAurora":"الشفق القطبي","frameAuto":"كلاسيكي","frameEmerald":"زمرد","frameSilver":"فضي","frameFounder":"مؤسس","frameRose":"جمشت","lookActive":"محدد","lookAvailable":"متاح","lookStore":"متاح في المتجر","lookDaily1":"احصل على أول مكافأة يومية","lookDaily7":"احصل على المكافآت في 7 أيام","lookFriend3":"ادعُ 3 أصدقاء مسجلين","lookFounder":"أول 1000 مشارك","lookSignIn":"متاح في تيليجرام","medalPreview":"معاينة","medalEarned":"مكتسبة","medalLocked":"مغلقة","timelineTitle":"سجل النشاط","timelineLead":"العمليات والمكافآت التجريبية المؤكدة. مرئية لك فقط.","loadMore":"تحميل المزيد","timelineError":"تعذر تحميل السجل. حاول التحديث.","timelineDaily":"مكافأة يومية","timelineChannel":"مكافأة الاشتراك","timelineInvite":"مكافأة دعوة الأصدقاء","feedbackTitle":"الملاحظات","feedbackLead":"أبلغ عن مشكلة أو اقترح تحسينًا لـ UNITY.","feedbackCategory":"الفئة","feedbackBug":"مشكلة","feedbackIdea":"اقتراح","feedbackOther":"أخرى","feedbackMessage":"الرسالة","feedbackPrivacy":"يمكن لمالك المشروع قراءة رسالتك ومعرّف تيليجرام. لا ترسل كلمات المرور أو بيانات الصحة أو الدفع.","feedbackConsent":"أفهم وأريد إرسال الرسالة لمالك UNITY.","feedbackSend":"إرسال الملاحظات","feedbackSent":"تم استلام الرسالة. شكرًا!","feedbackLimit":"حتى 3 رسائل خلال 24 ساعة. حاول لاحقًا.","feedbackRetry":"لم يتم التأكيد. مسودتك محفوظة في النموذج؛ حاول مجددًا.","feedbackSignIn":"افتح التطبيق في تيليجرام لإرسال الملاحظات.","feedbackInbox":"صندوق الملاحظات","feedbackInboxHint":"اختر تحديث لتحميل الرسائل الخاصة.","feedbackInboxError":"تعذر تحميل الرسائل. حاول مجددًا.","feedbackUnread":"غير مقروءة","feedbackRead":"مقروءة","feedbackMark":"وضع علامة مقروءة","feedbackEmpty":"لا توجد رسائل بعد.","medalNames":["بذرة","برعم","ورقة","زيتون","إزهار","قلب","رعاية","حمامة","مأوى","معًا","بوصلة","فانوس","جسر","مرساة","شروق","درع","نجمة","شعلة","قمة","غار","بلورة","أجنحة","كوكبة","إشراق","وحدة"]});
+
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key)) ?? fallback}catch{return fallback}}
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 const languages=["en","ru","ar"];
@@ -879,7 +1041,9 @@ const ITEM_NAMES={gold_supporter:"itemGold",midnight:"itemMidnight",ocean:"itemO
 const ITEM_IDS=Object.keys(ITEM_NAMES);
 const prefKey="unity-v5-appearance-"+(user?.id||"guest");
 const appearance=read(prefKey,{});
-let selectedTheme=["midnight","ocean"].includes(appearance?.theme)?appearance.theme:"default";
+let selectedTheme=["midnight","ocean","graphite","dusk","aurora"].includes(appearance?.theme)?appearance.theme:"default";
+let selectedFrame=["auto","emerald","silver","founder","rose"].includes(appearance?.frame)?appearance.frame:"auto";
+let favoriteKey=typeof appearance?.favorite==="string"?appearance.favorite:"";
 let selectedBadge=appearance?.gold===true;
 let shopPrices={};
 let unlocked=new Set();
@@ -955,17 +1119,17 @@ function rewardMotion(previous,task){
  }
  try{tg?.HapticFeedback?.notificationOccurred("success")}catch{}
 }
-function saveAppearance(){save(prefKey,{theme:selectedTheme,gold:selectedBadge})}
-function activeTheme(){return unlocked.has(selectedTheme)?selectedTheme:"default"}
+function saveAppearance(){save(prefKey,{theme:selectedTheme,gold:selectedBadge,frame:selectedFrame,favorite:favoriteKey})}
+function activeTheme(){return themeAvailable(selectedTheme)?selectedTheme:"default"}
 function activeBadge(){return selectedBadge&&unlocked.has("gold_supporter")}
 function applyAppearance(){
  const theme=activeTheme();const root=document.documentElement;
  if(root.dataset.theme!==theme){
   root.dataset.theme=theme;
-  const colors={default:["#0d1915","#0b1511"],midnight:["#101a29","#0c121e"],ocean:["#102d40","#071b29"]}[theme];
+  const colors={default:["#0d1915","#0b1511"],midnight:["#101a29","#0c121e"],ocean:["#102d40","#071b29"],graphite:["#1b1f26","#101216"],dusk:["#291b33","#1a1021"],aurora:["#132a33","#091921"]}[theme];
   try{tg?.setHeaderColor?.(colors[0]);tg?.setBackgroundColor?.(colors[1])}catch{}
  }
- root.dataset.badge=activeBadge()?"gold":"none";node("goldBadge").hidden=!activeBadge();
+ root.dataset.frame=activeFrame();root.dataset.badge=activeBadge()?"gold":"none";node("goldBadge").hidden=!activeBadge();
  node("defaultTheme").hidden=theme==="default";
  node("defaultTheme").disabled=busy;
 }
@@ -1030,12 +1194,11 @@ function usd(cents){return new Intl.NumberFormat(locale(),{style:"currency",curr
 function medalText(level){return level>0?String(level):"—"}
 function medalClass(level){return level>0?"tier"+Math.ceil(level/5):""}
 function makeMedal(level){
- const el=document.createElement("span");el.className="support-medal "+medalClass(level);el.textContent=medalText(level);
- el.setAttribute("aria-label",t("supportLevel")+" "+level);return el;
+ return artMedal(document.createElement("span"),level);
 }
 function renderSupport(){
  const connected=state==="connected",level=connected?support.level:0;
- const personal=node("mySupportMedal");personal.className="support-medal personal "+medalClass(level);personal.textContent=medalText(level);
+ const personal=node("mySupportMedal");artMedal(personal,level,true);
  node("mySupportLevel").textContent=level?t("supportLevel")+" "+level:t("supportNoLevel");
  node("mySupportTotal").textContent=connected&&support.total_cents!==null?usd(support.total_cents):"—";
  node("supportNext").textContent=connected&&support.total_cents!==null&&level<25?t("supportNext")+": "+usd(support.thresholds[level]):"";
@@ -1062,9 +1225,11 @@ function renderSupport(){
   const grid=document.createElement("div");grid.className="support-grid";
   for(let i=g*5;i<g*5+5;i++){
    const tile=document.createElement("div");tile.className="support-rank-card"+(level>=i+1?" is-earned":"");
-   const name=document.createElement("strong");name.textContent=t("supportLevel")+" "+(i+1);
+   const name=document.createElement("strong");name.textContent=dict[lang].medalNames[i];
+   const levelLabel=document.createElement("span");levelLabel.className="medal-level";levelLabel.textContent=t("supportLevel")+" "+fmt(i+1);
    const sum=document.createElement("small");sum.textContent=usd(support.thresholds[i]);
-   tile.append(makeMedal(i+1),name,sum);grid.append(tile);
+   const status=document.createElement("small");status.className="medal-status";status.textContent=t(level>=i+1?"medalEarned":support.fundraising_open?"medalLocked":"medalPreview");
+   tile.append(makeMedal(i+1),name,levelLabel,sum,status);grid.append(tile);
   }
   ranks.append(heading,grid);
  }
@@ -1425,6 +1590,222 @@ async function claimActivity(task){
  }finally{busy=false;render();if(confirmedReward)rewardMotion(previous,task);}
 }
 
+/* Private profile, hand-designed badge art, appearance, feedback and activity ledger. */
+const ART_PATHS=[
+'M12 21c-6-4-7-8-4-11 2-2 5-2 7 0 3 3 2 7-3 11zM12 15V4m0 7c-5-1-6-4-6-6 4 0 6 2 6 6',
+'M12 21V10m0 5C5 15 3 11 3 6c5 0 9 2 9 7m0-2c0-5 4-8 9-8 0 5-4 9-9 9',
+'M4 20c0-12 5-16 16-16 0 11-4 16-16 16zm0 0L17 7m-6 6h5m-5 0V8',
+'M4 21 20 3M8 16c-4-1-6-4-5-7 4 0 7 2 7 5m3-4c-4-2-4-5-3-7 4 0 6 3 5 5m-3 6c3-2 6-1 8 1-3 4-6 5-9 2',
+'M12 8c-5-7-10 0-5 4-7 2-3 9 3 5 0 7 8 7 7 0 6 4 9-3 3-5 5-4 0-11-5-4-1-4-3-4-3 0zM12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
+'M12 21 3 12C-1 5 7 1 12 7c5-6 13-2 9 5z',
+'M3 13v5l5 3 4-3 4 3 5-3v-5m-18 0 4-4 5 4 5-4 4 4M7 9V5m10 4V5m-7 10 2 2 2-2',
+'M3 17c5 0 8-3 8-7L5 5l8 3 4-4 3 3 2 1-3 2c-2 8-8 11-16 7zM10 15l4-3',
+'M3 11 12 3l9 8v10H3zM10 21v-7h4v7M8 9h8',
+'M7 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6m10 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6M3 21v-5c0-4 8-4 8 0v5m2 0v-5c0-4 8-4 8 0v5M11 18h2',
+'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm5 5-3 7-7 3 3-7zM12 4v2m0 12v2M4 12h2m12 0h2',
+'M8 5h8l2 4H6zm-3 4h14l-2 10H7zm6-9h2v5m-7 14-1 3h14l-1-3M12 11v5',
+'M3 19V9m18 10V9M3 12c4 0 6-2 9-7 3 5 5 7 9 7M3 16h18M7 12v4m5-7v7m5-4v4',
+'M12 5v15M9 10h6M3 14c0 5 4 8 9 8s9-3 9-8m-18 0-2 3m20-3 2 3M12 1a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
+'M3 18h18M7 18a5 5 0 0 1 10 0M12 2v4M3 7l3 3m15-3-3 3M1 14h4m14 0h4M7 22h10',
+'M12 2 21 6v7c0 5-5 8-9 10-4-2-9-5-9-10V6zM8 12l3 3 5-6',
+'M12 2l2.8 6.7 7.2.6-5.5 4.7 1.7 7L12 17.3 5.8 21l1.7-7L2 9.3l7.2-.6z',
+'M12 2c4 6 1 7 5 11 2-2 2-3 2-5 8 15-16 20-16 7 0-4 3-8 7-12-1 5 2 6 2 6zM12 15c-4 5-1 7 1 7 3-2 2-5-1-7z',
+'M2 20 10 5l4 7 3-5 5 13zM7 11l3 2 3-2M15 12l2 2 2-2',
+'M12 22C4 18 2 9 6 3m6 19c8-4 10-13 6-19M5 6l4 4M4 11l6 4m-4 2 6 2m7-13-4 4m5 1-6 4m4 2-6 2',
+'M12 1 21 7 18 17 12 23 6 17 3 7zm0 0v22M3 7h18M6 17h12',
+'M12 19C5 17 1 11 2 4l8 7V7l2 5 2-5v4l8-7c1 7-3 13-10 15zM12 19v4',
+'M5 4l6 7 8-6M11 11l-5 8 13-3m0-11v11M5 4h.01M11 11h.01M19 5h.01M6 19h.01M19 16h.01',
+'M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3m0-14-3 3m-8 8-3 3M12 7l1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5z',
+'M5 5v9a7 7 0 0 0 14 0V5M8 5v8a4 4 0 0 0 8 0V5M12 1v3m-8 16 3 3m13-3-3 3'
+];
+const ART_PALETTES=[
+ ['#e9b880','#9d623c','#543421'],['#edc9a0','#ac7b50','#694126'],['#e1c39b','#8b774d','#50442f'],['#d5c899','#8b8650','#404a2b'],['#f5c2a0','#ad6c54','#613d35'],
+ ['#99dfbd','#348760','#173b32'],['#a6e5cb','#3b967b','#20534a'],['#bdebd2','#4a9786','#24565c'],['#c8e7ae','#698852','#3c5a36'],['#bdebc6','#378c77','#1e514b'],
+ ['#d3e2f0','#7e9ab4','#344d68'],['#d6ecf7','#648fa4','#324c63'],['#e3e7fb','#8791b7','#454e81'],['#cce8ec','#6c9ca3','#2e5966'],['#e9f2f7','#9baab5','#4f5c6e'],
+ ['#ffe6aa','#c18d3e','#685022'],['#fff0bd','#dbb45b','#946725'],['#ffdaa0','#d49449','#823d29'],['#f5db9f','#ba9e56','#6d5229'],['#ffe9b0','#c8a651','#76602c'],
+ ['#e3d6fd','#9b83db','#443770'],['#d5e9fe','#739fd6','#35497f'],['#bcebdc','#6dbbb5','#305873'],['#ffd7fa','#b48ac7','#633f75'],['#f8e6ae','#c5a666','#504374']
+];
+function artMedal(el,level,personal=false){
+ el.replaceChildren();el.className="support-medal "+(personal?"personal ":"")+medalClass(level);
+ if(!Number.isInteger(level)||level<1||level>25){el.textContent="—";return el}
+ el.className+=" art-medal";const [edge,light,dark]=ART_PALETTES[level-1];
+ for(const [key,val] of [["--art-edge",edge],["--art-shadow",dark],["--art-light",light],["--art-dark",dark]])el.style.setProperty?.(key,val);
+ if(document.createElementNS){
+   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","medal-art");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("d",ART_PATHS[level-1]);svg.append(path);el.append(svg);
+ }else el.textContent=String(level);
+ el.setAttribute("aria-label",t("supportLevel")+" "+level+" · "+dict[lang].medalNames[level-1]);
+ return el;
+}
+const FREE_THEMES=["default","graphite","dusk"];
+const THEME_LOOKS=[
+ ["default","themeDefault","#2e624b","#0e2118"],["midnight","itemMidnight","#344966","#101923"],["ocean","itemOcean","#176986","#071b29"],["graphite","themeGraphite","#414957","#101216"],["dusk","themeDusk","#70456e","#1a1021"],["aurora","themeAurora","#2e7d6e","#091921"]
+];
+const FRAME_LOOKS=[
+ ["auto","frameAuto","#91a8a0","lookAvailable"],["emerald","frameEmerald","#82ddb6","lookDaily1"],["silver","frameSilver","#d2e0f6","lookFriend3"],["founder","frameFounder","#f3cf8f","lookFounder"],["rose","frameRose","#dcb0ef","lookDaily7"]
+];
+function themeAvailable(id){return FREE_THEMES.includes(id)||(id==="aurora"?(activityData?.daily.days>=7):["midnight","ocean"].includes(id)&&unlocked.has(id))}
+function frameAvailable(id){return id==="auto"||id==="emerald"&&activityData?.daily.days>=1||id==="silver"&&activityData?.referrals>=3||id==="founder"&&!!activityData?.founder_number||id==="rose"&&activityData?.daily.days>=7}
+function activeFrame(){return frameAvailable(selectedFrame)?selectedFrame:"auto"}
+function earnedActivityBadges(){
+ const a=state==="connected"?activityData:null;
+ return [["✦","activityBadgeDaily1",a?.daily.days>=1],["✦","activityBadgeDaily7",a?.daily.days>=7],["✦","activityBadgeDaily30",a?.daily.days>=30],["➤","activityBadgeChannel",a?.channel.done===true],["◆","activityBadgeFriend1",a?.referrals>=1],["◆","activityBadgeFriend3",a?.referrals>=3],["◆","activityBadgeFriend10",a?.referrals>=10],["◆","activityBadgeFriend25",a?.referrals>=25],["U","activityBadgeFounder",!!a?.founder_number]].filter(x=>x[2]);
+}
+function favoriteChoices(){
+ const result=earnedActivityBadges().map(([icon,key])=>({id:"a:"+key,label:t(key),icon}));
+ if(state==="connected"&&support.ready)for(let level=1;level<=support.level;level++)result.push({id:"s:"+level,label:dict[lang].medalNames[level-1]+" · "+t("supportLevel")+" "+fmt(level),level});
+ return result;
+}
+function trustedPhoto(){
+ const raw=user?.photo_url;if(state!=="connected"||typeof raw!=="string"||raw.length>1500)return "";
+ try{const u=new URL(raw);return u.protocol==="https:"&&!u.username&&!u.password&&u.hostname==="t.me"&&u.pathname.startsWith("/i/userpic/")?u.href:""}catch{return ""}
+}
+let failedPhoto="";
+function fillAvatar(el,initials){
+ const photo=trustedPhoto();
+ const effective=photo===failedPhoto?"":photo;
+ if(el.dataset.initials===initials&&el.dataset.photo===effective)return;
+ el.dataset.initials=initials;el.dataset.photo=effective;el.textContent=initials;
+ if(effective){
+  const img=document.createElement("img");img.setAttribute("alt","");img.setAttribute("aria-hidden","true");img.setAttribute("referrerpolicy","no-referrer");img.addEventListener("error",()=>{failedPhoto=effective;img.remove()});img.setAttribute("src",effective);el.append(img);
+ }
+}
+function makeLookOption(id,name,active,available,lock,preview,onClick){
+ const b=document.createElement("button");b.type="button";b.className="look-option";b.setAttribute("aria-pressed",String(active));b.disabled=!available||active;
+ const title=document.createElement("strong");title.textContent=t(name);
+ const status=document.createElement("small");status.textContent=t(active?"lookActive":available?"lookAvailable":lock);
+ b.append(preview,title,status);b.addEventListener("click",onClick);return b;
+}
+function renderLooks(){
+ const themeTarget=node("themeChoices");themeTarget.replaceChildren();
+ for(const [id,title,a,b] of THEME_LOOKS){
+  const view=document.createElement("span");view.className="theme-preview";view.style.setProperty?.("--sample-a",a);view.style.setProperty?.("--sample-b",b);
+  const allowed=themeAvailable(id);
+  const option=makeLookOption(id,title,activeTheme()===id,allowed,id==="aurora"?"lookDaily7":"lookStore",view,()=>{if(!themeAvailable(id))return;selectedTheme=id;saveAppearance();render();notify(t("applied"))});option.dataset.themeOption=id;themeTarget.append(option);
+ }
+ const frameTarget=node("frameChoices");frameTarget.replaceChildren();
+ for(const [id,title,ring,requirement] of FRAME_LOOKS){
+  const view=document.createElement("span");view.className="frame-preview";const sample=document.createElement("span");sample.className="frame-sample";sample.textContent="U";sample.style.setProperty?.("--sample-ring",ring);view.append(sample);
+  const option=makeLookOption(id,title,activeFrame()===id,frameAvailable(id),requirement,view,()=>{if(!frameAvailable(id))return;selectedFrame=id;saveAppearance();render();notify(t("applied"))});option.dataset.frameOption=id;frameTarget.append(option);
+ }
+ const favorites=favoriteChoices(),fav=node("favoriteSelect");fav.replaceChildren();
+ const empty=document.createElement("option");empty.value="";empty.textContent=t("favoriteNone");fav.append(empty);
+ for(const item of favorites){const option=document.createElement("option");option.value=item.id;option.textContent=item.label;fav.append(option)}
+ const current=favorites.find(x=>x.id===favoriteKey);fav.value=current?.id||"";fav.disabled=state!=="connected"||!favorites.length;
+ const profile=node("profileFavorite");profile.hidden=!current;
+ const mark=node("favoriteMedal");mark.replaceChildren();
+ if(current){node("favoriteName").textContent=current.label;if(current.level)mark.append(makeMedal(current.level));else{const icon=document.createElement("span");icon.className="activity-badge-mark";icon.textContent=current.icon;mark.append(icon)}}
+}
+let registeredAt=NaN;
+function renderCommunityProfile(){
+ const verified=state==="connected",a=verified?activityData:null;
+ const meta=node("profileMeta");meta.hidden=!verified;
+ node("profileJoined").textContent=verified&&Number.isFinite(registeredAt)?new Date(registeredAt).toLocaleDateString(locale(),{year:"numeric",month:"long",day:"numeric",timeZone:"Europe/Moscow"}):"—";
+ node("profileBadgeCount").textContent=a?fmt(earnedActivityBadges().length)+" / 9":"—";
+ node("profileFriendCount").textContent=a?fmt(a.referrals):verified&&referralCount!==null?fmt(referralCount):"—";
+ renderLooks();
+}
+const LEDGER_KEYS={daily:"timelineDaily",channel:"timelineChannel",invite_1:"timelineInvite",invite_3:"timelineInvite",invite_10:"timelineInvite",invite_25:"timelineInvite",credit:"testCredit",purchase:"purchaseLabel"};
+let timelineEntries=[],timelineNext=null,timelineBusy=false,timelineLoaded=false,timelineError=false,timelineGeneration=0;
+function resetTimeline(){++timelineGeneration;timelineEntries=[];timelineNext=null;timelineBusy=false;timelineLoaded=false;timelineError=false}
+function ledgerEntry(row){
+ if(!row||!Object.hasOwn(LEDGER_KEYS,row.kind)||!Number.isSafeInteger(row.amount)||row.amount===0||Math.abs(row.amount)>100000000)return null;
+ if(row.kind==="purchase"?(row.amount>=0||!Object.hasOwn(ITEM_NAMES,row.item_id)):row.amount<=0)return null;
+ const stamp=parseStamp(row.created_at);return Number.isFinite(stamp)?{...row,stamp}:null;
+}
+function renderTimeline(){
+ const connected=state==="connected",target=node("timelineRows");target.replaceChildren();node("timelineRefresh").disabled=!connected||timelineBusy;
+ node("timelineMore").hidden=!connected||timelineNext===null;node("timelineMore").disabled=timelineBusy;
+ node("timelineStatus").textContent=t(!connected?"historyUnavailable":timelineBusy?"loading":timelineError?"timelineError":!timelineLoaded?"":"");
+ if(!connected)return;
+ for(const row of timelineEntries){
+  const item=document.createElement("div");item.className="timeline-row";
+  const mark=document.createElement("span");mark.className="timeline-mark";mark.textContent=row.kind==="purchase"?"−":row.kind==="daily"?"✦":row.kind==="channel"?"➤":row.kind.startsWith("invite_")?"◆":"+";
+  const copy=document.createElement("div");copy.className="timeline-copy";
+  const name=document.createElement("strong");name.textContent=t(LEDGER_KEYS[row.kind])+(row.kind==="purchase"?" · "+t(ITEM_NAMES[row.item_id]):row.kind.startsWith("invite_")?" · "+row.kind.slice(7):"");
+  const date=document.createElement("small");date.textContent=new Date(row.stamp).toLocaleString(locale(),{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Moscow"});copy.append(name,date);
+  const amount=document.createElement("strong");amount.className="timeline-amount"+(row.amount<0?" spent":"");amount.textContent=(row.amount>0?"+":"−")+fmt(Math.abs(row.amount))+" UC";
+  item.append(mark,copy,amount);target.append(item);
+ }
+ if(timelineLoaded&&!timelineEntries.length){const empty=document.createElement("p");empty.className="empty";empty.textContent=t("empty");target.append(empty)}
+}
+async function loadTimeline(reset=true){
+ if(state!=="connected"||timelineBusy||(!reset&&timelineNext===null))return;
+ if(reset){timelineEntries=[];timelineNext=null;timelineLoaded=false}
+ const offset=reset?0:timelineNext;const generation=++timelineGeneration;timelineBusy=true;timelineError=false;renderTimeline();
+ try{
+  const result=await api("/activity/history",{offset});
+  if(result.history_version!==1||!Array.isArray(result.entries)||result.entries.length>40||!(result.next_offset===null||Number.isSafeInteger(result.next_offset)&&result.next_offset===offset+40))throw Error("bad_history");
+  if(generation!==timelineGeneration||node("timeline").hidden||state!=="connected")return;
+  timelineEntries.push(...result.entries.map(ledgerEntry).filter(Boolean));timelineNext=result.next_offset;timelineLoaded=true;
+ }catch(error){if(generation===timelineGeneration){timelineError=true;if(error?.status===401){handleError(error);render()}}}
+ finally{if(generation===timelineGeneration){timelineBusy=false;renderTimeline()}}
+}
+let feedbackWorking=false,feedbackStatusKey="",feedbackRequest=null;
+function feedbackDraft(){return {category:node("feedbackCategory").value||"bug",message:node("feedbackMessage").value.trim()}}
+function renderFeedbackForm(){
+ const connected=state==="connected",draft=feedbackDraft(),n=draft.message.length;
+ node("feedbackCounter").textContent=fmt(node("feedbackMessage").value.length)+" / 1000";
+ for(const id of ["feedbackCategory","feedbackMessage","feedbackConfirm"])node(id).disabled=!connected||feedbackWorking;
+ node("feedbackSubmit").disabled=!connected||feedbackWorking||n<5||n>1000||!node("feedbackConfirm").checked;
+ node("feedbackStatus").textContent=t(!connected?"feedbackSignIn":feedbackWorking?"loading":feedbackStatusKey);
+}
+function feedbackEdited(){node("feedbackConfirm").checked=false;feedbackStatusKey="";feedbackRequest=null;renderFeedbackForm()}
+async function sendFeedback(event){
+ event.preventDefault();const draft=feedbackDraft();
+ if(state!=="connected"||feedbackWorking||!node("feedbackConfirm").checked||draft.message.length<5||draft.message.length>1000||!["bug","idea","other"].includes(draft.category))return;
+ if(!feedbackRequest||feedbackRequest.category!==draft.category||feedbackRequest.message!==draft.message)feedbackRequest={...draft,requestId:newId()};
+ feedbackWorking=true;feedbackStatusKey="";renderFeedbackForm();
+ try{
+  const response=await api("/feedback/submit",{...feedbackRequest,confirmed:true});
+  if(response.accepted!==true)throw Error("not_confirmed");
+  feedbackRequest=null;node("feedbackMessage").value="";node("feedbackConfirm").checked=false;feedbackStatusKey="feedbackSent";
+  notify(t("feedbackSent"),"reward");
+ }catch(error){feedbackStatusKey=error?.code==="feedback_limit"?"feedbackLimit":"feedbackRetry";if(error?.status===401){handleError(error);render()}}
+ finally{feedbackWorking=false;renderFeedbackForm()}
+}
+const FEEDBACK_CATEGORIES={bug:"feedbackBug",idea:"feedbackIdea",other:"feedbackOther"};
+let inboxEntries=[],inboxUnread=null,inboxNext=null,inboxBusy=false,inboxFailure=false,inboxLoaded=false,inboxGeneration=0;
+function resetInbox(){++inboxGeneration;inboxEntries=[];inboxUnread=null;inboxNext=null;inboxBusy=false;inboxFailure=false;inboxLoaded=false}
+function privateInboxAllowed(){return state==="connected"&&adminAllowed&&!node("admin").hidden}
+function renderFeedbackInbox(){
+ const authorized=privateInboxAllowed(),box=node("adminFeedbackCard"),target=node("feedbackInboxRows");box.hidden=!authorized;target.replaceChildren();
+ node("feedbackInboxLoad").disabled=!authorized||inboxBusy;node("feedbackMore").hidden=!authorized||inboxNext===null;node("feedbackMore").disabled=inboxBusy;
+ node("feedbackInboxStatus").textContent=!authorized?"":inboxBusy?t("loading"):inboxFailure?t("feedbackInboxError"):inboxLoaded?t("feedbackUnread")+": "+fmt(inboxUnread):t("feedbackInboxHint");
+ if(!authorized)return;
+ for(const message of inboxEntries){
+  const article=document.createElement("article");article.className="feedback-item";article.dataset.unread=String(message.read_at===null);
+  const header=document.createElement("header");const type=document.createElement("strong");type.textContent=t(FEEDBACK_CATEGORIES[message.category]);const status=document.createElement("small");status.textContent=t(message.read_at===null?"feedbackUnread":"feedbackRead");header.append(type,status);
+  const body=document.createElement("p");body.textContent=message.message;body.setAttribute("dir","auto");
+  const meta=document.createElement("div");meta.className="feedback-meta";meta.textContent="Telegram ID: "+message.telegram_id+" · "+new Date(message.created_at).toLocaleString(locale(),{timeZone:"Europe/Moscow"});
+  article.append(header,body,meta);
+  if(message.read_at===null){const button=document.createElement("button");button.className="secondary";button.type="button";button.textContent=t("feedbackMark");button.disabled=inboxBusy;button.addEventListener("click",()=>loadInbox(true,message.id));article.append(button)}
+  target.append(article);
+ }
+ if(inboxLoaded&&!inboxEntries.length){const p=document.createElement("p");p.className="empty";p.textContent=t("feedbackEmpty");target.append(p)}
+}
+function validFeedback(x){return x&&typeof x.id==="string"&&/^\d{1,16}:[0-9a-f-]{36}$/.test(x.id)&&typeof x.telegram_id==="string"&&/^\d{1,16}$/.test(x.telegram_id)&&Object.hasOwn(FEEDBACK_CATEGORIES,x.category)&&typeof x.message==="string"&&x.message.length<=1000&&Number.isSafeInteger(x.created_at)&&(x.read_at===null||Number.isSafeInteger(x.read_at))}
+async function loadInbox(reset=true,feedbackId=null){
+ if(!privateInboxAllowed()||inboxBusy||(!reset&&inboxNext===null))return;
+ const offset=reset?0:inboxNext,generation=++inboxGeneration;
+ inboxBusy=true;inboxFailure=false;renderFeedbackInbox();
+ try{
+  const result=await api(feedbackId?"/admin/feedback/read":"/admin/feedback/list",{offset,...(feedbackId?{feedbackId}:{})});
+  if(result.feedback_version!==1||!Array.isArray(result.entries)||result.entries.length>40||!Number.isSafeInteger(result.unread)||result.unread<0||!(result.next_offset===null||Number.isSafeInteger(result.next_offset)&&result.next_offset===offset+40))throw Error("bad_feedback");
+  if(generation!==inboxGeneration||!privateInboxAllowed())return;
+  if(reset)inboxEntries=[];inboxEntries.push(...result.entries.filter(validFeedback));inboxNext=result.next_offset;inboxUnread=result.unread;inboxLoaded=true;
+ }catch(error){
+  if(generation!==inboxGeneration)return;
+  inboxEntries=[];inboxNext=null;inboxLoaded=false;inboxFailure=true;
+  if(error?.status===401||error?.status===403){adminAllowed=false;adminData=null;if(error.status===401)handleError(error);navigate("profile");render();notify(t("adminDenied"))}
+ }finally{if(generation===inboxGeneration){inboxBusy=false;renderFeedbackInbox()}}
+}
+function initializeCommunity(){
+ node("favoriteSelect").addEventListener("change",()=>{const id=node("favoriteSelect").value;if(id&&!favoriteChoices().some(x=>x.id===id))return;favoriteKey=id;saveAppearance();render()});
+ node("timelineRefresh").addEventListener("click",()=>loadTimeline(true));node("timelineMore").addEventListener("click",()=>loadTimeline(false));
+ node("feedbackMessage").addEventListener("input",feedbackEdited);node("feedbackCategory").addEventListener("change",feedbackEdited);node("feedbackConfirm").addEventListener("change",renderFeedbackForm);node("feedbackForm").addEventListener("submit",sendFeedback);
+ node("feedbackInboxLoad").addEventListener("click",()=>loadInbox(true));node("feedbackMore").addEventListener("click",()=>loadInbox(false));
+}
+
 function render(){
  stopBalanceMotion();
  document.documentElement.lang=lang;
@@ -1442,7 +1823,7 @@ function render(){
  node("profileName").textContent=full;
  node("profileHandle").textContent=user?.username?"@"+user.username:user?t("telegram"):t("preview");
  const initials=first?Array.from(first)[0].toUpperCase():"U";
- node("topAvatar").textContent=initials;node("profileAvatar").textContent=initials;node("topAvatar").setAttribute("aria-label",t("profile"));
+ fillAvatar(node("topAvatar"),initials);fillAvatar(node("profileAvatar"),initials);node("topAvatar").setAttribute("aria-label",t("profile"));
  document.querySelectorAll(".balance-value").forEach(el=>el.textContent=points===null?"—":fmt(points));
  document.querySelectorAll(".balance").forEach(el=>el.setAttribute("aria-busy",String(busy)));
  document.querySelectorAll("[data-add]").forEach(el=>el.disabled=state!=="connected" || busy || !!pending);
@@ -1457,7 +1838,7 @@ function render(){
  node("share").disabled=!canShare;
  node("copy").disabled=!canShare;
  node("refreshFriends").disabled=busy||!initData||state==="expired";
- applyAppearance();renderStore();renderStars();renderSupport();renderAdmin();renderPublicReport();renderOrganizations();renderActivity();
+ applyAppearance();renderStore();renderStars();renderSupport();renderAdmin();renderPublicReport();renderOrganizations();renderActivity();renderCommunityProfile();renderTimeline();renderFeedbackForm();renderFeedbackInbox();
  const box=node("history");box.replaceChildren();
  if(!history.length){const row=document.createElement("div");row.className="empty";row.textContent=t(points===null?(busy?"loading":"historyUnavailable"):"empty");box.append(row)}
  else history.forEach(entry=>{const row=document.createElement("div");row.className="history-row";const left=document.createElement("div");const name=document.createElement("strong");name.textContent=entry.itemId?t("purchaseLabel")+" · "+t(ITEM_NAMES[entry.itemId]):t("testCredit");const date=document.createElement("small");date.textContent=new Date(entry.time).toLocaleString(locale(),{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});left.append(name,date);const amount=document.createElement("span");amount.className=entry.amount<0?"amount spent":"amount";amount.textContent=(entry.amount>0?"+":"−")+fmt(Math.abs(entry.amount))+" UC";row.append(left,amount);box.append(row)});
@@ -1470,9 +1851,12 @@ function navigate(page){
  stopBalanceMotion();
  document.querySelectorAll(".balance-value").forEach(el=>el.textContent=points===null?"—":fmt(points));
  document.querySelectorAll(".screen").forEach(s=>s.hidden=s.id!==page);
- document.querySelectorAll(".nav button").forEach(b=>{if(b.dataset.go===(page==="store"?"wallet":page==="activity"?"home":(page==="support"||page==="reports"||page==="organizations")?"aid":page==="admin"?"profile":page))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+ if(page!=="admin")resetInbox();if(page!=="timeline")resetTimeline();renderFeedbackInbox();renderTimeline();
+ document.querySelectorAll(".nav button").forEach(b=>{if(b.dataset.go===(page==="store"?"wallet":page==="activity"?"home":(page==="support"||page==="reports"||page==="organizations")?"aid":["admin","appearance","timeline","feedback"].includes(page)?"profile":page))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
  window.scrollTo(0,0);
  if(page==="admin")loadAdmin();
+ if(page==="timeline")loadTimeline(true);
+ if(page==="feedback")renderFeedbackForm();
  if(page==="activity"&&state==="connected"&&!busy){activityFeedback=null;connect();}
  if(page==="reports")loadPublicReport();
  if(page==="organizations")loadOrganizations();
@@ -1502,11 +1886,11 @@ function parseStamp(raw){
 }
 function applyWallet(data){
  if(!Number.isSafeInteger(data.demo_balance)||data.demo_balance<0||data.demo_balance>100000000||!Array.isArray(data.history))throw new Error("invalid_wallet");
- points=data.demo_balance;
+ points=data.demo_balance;registeredAt=parseStamp(data.created_at);
  activityData=validActivity(data.activity);
  accountId=typeof data.account_id==="string"&&/^[1-9][0-9]{0,15}$/.test(data.account_id)?data.account_id:null;
  adminAllowed=!!accountId&&data.admin_allowed===true;
- if(!adminAllowed)adminData=null;
+ if(!adminAllowed){adminData=null;resetInbox();}
  applySupport(data.support);
  paidBalance=Number.isSafeInteger(data.paid_balance)&&data.paid_balance>=0?data.paid_balance:null;
  starPacks={};
@@ -1541,7 +1925,7 @@ function applyWallet(data){
 }
 function setPending(value){pending=value;save(pendingKey,value)}
 function handleError(error){
- activityData=null;
+ resetInbox();resetTimeline();registeredAt=NaN;activityData=null;
  adminData=null;adminAllowed=false;accountId=null;
  if(error?.status===401||error?.status===403){state="expired";points=null;history=[];referralLink=null;referralCount=null;shopPrices={};unlocked=new Set()}
  else state="error";
@@ -1699,7 +2083,7 @@ node("copy").addEventListener("click",async()=>{
  try{const input=document.createElement("textarea");input.value=link;input.style.position="fixed";input.style.opacity="0";document.body.append(input);input.select();const ok=document.execCommand("copy");input.remove();if(ok){notify(t("copied"));return}}catch{}
  notify(t("copyFail"));
 });
-render();
+initializeCommunity();render();
 if(initData)connect();
 })();
 </script>
