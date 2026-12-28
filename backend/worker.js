@@ -313,7 +313,7 @@ async function validWebhookSecret(request, secret) {
 }
 
 // Private command replies and the payment circuit have separate gates.
-const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=21";
+const BOT_APP = "https://blacksuperpower.github.io/unity-mini-app/unity-v7.html?rev=22";
 const BOT_WEBHOOK = "https://unity-api.egazhev23.workers.dev/telegram/webhook";
 const BOT_TEXT = {
   en:{
@@ -758,6 +758,24 @@ function validReportDate(value){
   const time=Date.parse(value+"T00:00:00Z");
   return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===value&&value<=new Date().toISOString().slice(0,10);
 }
+// Directory of independent organizations contacted by UNITY on 2026-12-28.
+// Inclusion is not a partnership, endorsement, or permission to fundraise.
+const PUBLIC_ORGANIZATIONS=Object.freeze([
+  {id:"pcrf",name:"Palestine Children's Relief Fund (PCRF)",site:"https://www.pcrf.net/",source:"https://www.pcrf.net/about-us"},
+  {id:"heal",name:"HEAL Palestine",site:"https://www.healpalestine.org/",source:"https://www.healpalestine.org/donate/"},
+  {id:"save",name:"Save the Children",site:"https://www.savethechildren.org/",source:"https://www.savethechildren.org/us/ways-to-help/ways-to-give/ways-to-help/cryptocurrency-donation"},
+  {id:"mercy",name:"Mercy Corps",site:"https://www.mercycorps.org/",source:"https://www.mercycorps.org/"},
+  {id:"anera",name:"Anera",site:"https://www.anera.org/",source:"https://www.anera.org/faq-emergency-response-gaza-west-bank/"}
+]);
+function publicOrganizations(){
+  // No partner identifiers, wallets or receipt mappings are authorized yet.
+  // Never claim a zero balance or support total for an unlinked organization.
+  return {ok:true,catalog_version:1,fundraising_open:false,organizations:PUBLIC_ORGANIZATIONS.map(org=>({
+    ...org,status:"proposal_sent",integration_ready:false,selection_enabled:false,
+    verified_usd_cents:null,verified_supporters:null,verified_receipts:null
+  })),as_of:new Date().toISOString()};
+}
+
 async function publicReport(db) {
   const overview=await db.prepare("SELECT COUNT(*) AS registered_accounts FROM users").first();
   const ready=await supportSchema(db);
@@ -826,6 +844,7 @@ export default {
     try {
       if (request.method === "POST" && path === "/telegram/webhook")
         return await webhook(request, env);
+      if (request.method === "GET" && path === "/public/organizations")return reply(publicOrganizations());
       if (request.method === "GET" && path === "/public/report") {
         if(!env.DB)return reply({ok:false,error:"not_configured"},503);
         return reply(await publicReport(env.DB));
@@ -836,7 +855,7 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "reporting-preview-1", public_reporting:true, bot_commands:true, news_subscriptions:true, personal_alerts:true,
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "organizations-preview-1", public_reporting:true, public_organizations:true, bot_commands:true, news_subscriptions:true, personal_alerts:true,
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET), admin_configured: Boolean(adminId(env)), support_schema: await supportSchema(env.DB), fundraising: "closed" },
