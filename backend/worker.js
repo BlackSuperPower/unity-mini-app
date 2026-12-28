@@ -367,6 +367,29 @@ async function supportState(db,id) {
     visible:pref?.visible===1,leaders:results.map((r,i)=>({rank:i+1,alias:r.alias,level:supportLevel(r.total)}))};
 }
 
+// Keep nicknames in the existing unique alias column, so no migration is needed.
+function normalizeNickname(value) {
+  if(typeof value!=="string" || value.length>100)return null;
+  const nickname=value.trim().normalize("NFC").toLowerCase();
+  if(!/^(?:[a-z0-9_]{3,24}|[а-яё0-9_]{3,24})$/u.test(nickname) ||
+    !/[a-zа-яё]/u.test(nickname) ||
+    /^(?:unity|admin|moderator|support|official|админ|модератор|поддержка)/u.test(nickname))return null;
+  return nickname;
+}
+async function setNickname(db,id,value) {
+  const nickname=normalizeNickname(value);
+  if(!nickname)return reply({ok:false,error:"invalid_nickname"},400);
+  if(!await supportSchema(db))return reply({ok:false,error:"support_not_configured"},503);
+  try {
+    await db.prepare("INSERT INTO support_profiles (telegram_id,alias,visible) VALUES (?,?,0) ON CONFLICT(telegram_id) DO UPDATE SET alias=excluded.alias").bind(id,nickname).run();
+  } catch(error) {
+    const owner=await db.prepare("SELECT telegram_id FROM support_profiles WHERE alias=?").bind(nickname).first();
+    if(owner && owner.telegram_id!==id)return reply({ok:false,error:"nickname_taken"},409);
+    throw error;
+  }
+  return reply({ok:true,support:await supportState(db,id)});
+}
+
 async function setSupportVisibility(db,id,visible) {
   if(typeof visible!=="boolean")return reply({ok:false,error:"invalid_visibility"},400);
   if(!await supportSchema(db))return reply({ok:false,error:"support_not_configured"},503);
@@ -407,7 +430,7 @@ export default {
         ).first();
         const ready = Boolean(env.BOT_TOKEN) && tables.n === 5;
         const schema = await starsSchema(env.DB);
-        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "support-preview-1",
+        return reply({ ok: ready, service: "UNITY API", mode: "demo", release: "support-preview-2",
           referrals: ready, shop: ready, stars_schema: schema,
           stars: STARS_ACTIVE && schema ? "enabled" : "disabled",
           webhook_secret_set: Boolean(env.WEBHOOK_SECRET), support_schema: await supportSchema(env.DB), fundraising: "closed" },
@@ -415,7 +438,7 @@ export default {
       }
 
       if (request.method !== "POST" ||
-          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility"].includes(path))
+          !["/me", "/demo/credit", "/demo/buy", "/stars/invoice", "/support/visibility", "/profile/nickname"].includes(path))
         return reply({ ok: false, error: "not_found" }, 404);
       if (!env.BOT_TOKEN || !env.DB)
         return reply({ ok: false, error: "not_configured" }, 503);
@@ -440,6 +463,7 @@ export default {
       await register(db, id, account.startParam);
 
       if (path === "/support/visibility")return await setSupportVisibility(db,id,body.visible);
+      if (path === "/profile/nickname")return await setNickname(db,id,body.nickname);
 
       if (path === "/stars/invoice") {
         if (!STARS_ACTIVE || !await starsSchema(db))
